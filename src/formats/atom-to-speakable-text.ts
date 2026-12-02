@@ -140,6 +140,15 @@ const PRONUNCIATION: Record<string, string> = {
   'kg': 'kilograms',
 };
 
+// Pronunciation rules contain our own SSML. Keep their plain text separate
+// from text in the formula, which can include literal angle brackets.
+const PLAIN_PRONUNCIATION: Record<string, string> = Object.fromEntries(
+  Object.entries(PRONUNCIATION).map(([key, rule]) => [
+    key,
+    speechMarkupToText(rule),
+  ])
+);
+
 const ENVIRONMENTS_NAMES = {
   'array': 'array',
   'matrix': 'matrix',
@@ -203,7 +212,21 @@ function atomsAsPotentialText(
 }
 
 function emph(s: string) {
-  return `<emphasis>${s}</emphasis>`;
+  return globalThis.MathfieldElement.textToSpeechMarkup
+    ? `<emphasis>${s}</emphasis>`
+    : s;
+}
+
+function pause(ms: number): string {
+  return globalThis.MathfieldElement.textToSpeechMarkup
+    ? `<break time="${ms}ms"/>`
+    : '';
+}
+
+function ordinal(value: string): string {
+  return globalThis.MathfieldElement.textToSpeechMarkup
+    ? `<say-as interpret-as="ordinal">${value}</say-as>`
+    : value;
 }
 
 function atomsToSpeakableFragment(
@@ -268,8 +291,11 @@ function atomToSpeakableFragment(
   mode: 'text' | 'math',
   atom: undefined | Atom | readonly Atom[]
 ): string {
+  const markup = globalThis.MathfieldElement.textToSpeechMarkup;
+  const pronunciation = markup ? PRONUNCIATION : PLAIN_PRONUNCIATION;
+
   function letter(c: string): string {
-    if (!globalThis.MathfieldElement.textToSpeechMarkup) {
+    if (!markup) {
       if (/[a-z]/.test(c)) return " '" + c.toUpperCase() + "'";
       if (/[A-Z]/.test(c)) return " 'capital " + c.toUpperCase() + "'";
       return c;
@@ -288,7 +314,7 @@ function atomToSpeakableFragment(
 
   let result = '';
 
-  if (atom.id && mode === 'math')
+  if (markup && atom.id && mode === 'math')
     result += '<mark name="' + atom.id.toString() + '"/>';
 
   if (atom.mode === 'text') return result + speechText(atom.value);
@@ -360,16 +386,16 @@ function atomToSpeakableFragment(
     case 'prompt':
       const input =
         atom.body!.length > 1
-          ? 'start input . <break time="500ms"/> ' +
+          ? `start input . ${pause(500)} ` +
             atomToSpeakableFragment(mode, atom.body) +
-            '. <break time="500ms"/> end input'
+            `. ${pause(500)} end input`
           : 'blank';
       result +=
-        ' <break time="300ms"/> ' +
+        ` ${pause(300)} ` +
         input +
-        '. <break time="700ms"/>' +
+        `. ${pause(700)}` +
         ((atom as PromptAtom).correctness ?? '') +
-        ' . <break time="700ms"/> ';
+        ` . ${pause(700)} `;
       break;
     case 'array':
       const array = (atom as ArrayAtom).rows;
@@ -443,11 +469,11 @@ function atomToSpeakableFragment(
         else result += numer + ' over ' + denom;
       } else {
         result +=
-          ' the fraction <break time="150ms"/>' +
+          ` the fraction ${pause(150)}` +
           numer +
-          ' over <break time="150ms"/>' +
+          ` over ${pause(150)}` +
           denom +
-          '.<break time="150ms"/> End fraction.<break time="150ms"/>';
+          `.${pause(150)} End fraction.${pause(150)}`;
       }
 
       break;
@@ -457,30 +483,30 @@ function atomToSpeakableFragment(
       if (atom.hasEmptyBranch('above')) {
         result += isAtomic(atom.body)
           ? ' the square root of ' + body + ' , '
-          : ' the square root of <break time="200ms"/>' +
+          : ` the square root of ${pause(200)}` +
             body +
-            '. <break time="200ms"/> End square root';
+            `. ${pause(200)} End square root`;
       } else {
         let index = atomToSpeakableFragment('math', atom.above);
         index = index.trim();
-        const index2 = index.replace(/<mark([^/]*)\/>/g, '');
+        const index2 = markup ? index.replace(/<mark([^/]*)\/>/g, '') : index;
         if (index2 === '3') {
           result +=
-            ' the cube root of <break time="200ms"/>' +
+            ` the cube root of ${pause(200)}` +
             body +
-            '. <break time="200ms"/> End cube root';
+            `. ${pause(200)} End cube root`;
         } else if (index2 === 'n') {
           result +=
-            ' the nth root of <break time="200ms"/>' +
+            ` the nth root of ${pause(200)}` +
             body +
-            '. <break time="200ms"/> End root';
+            `. ${pause(200)} End root`;
         } else {
           result +=
-            ' the root with index: <break time="200ms"/>' +
+            ` the root with index: ${pause(200)}` +
             index +
-            ', of <break time="200ms"/>' +
+            `, of ${pause(200)}` +
             body +
-            '. <break time="200ms"/> End root';
+            `. ${pause(200)} End root`;
         }
       }
 
@@ -490,12 +516,12 @@ function atomToSpeakableFragment(
         const delimAtom = atom as LeftRightAtom;
         result +=
           (delimAtom.leftDelim
-            ? PRONUNCIATION[delimAtom.leftDelim]
+            ? pronunciation[delimAtom.leftDelim]
             : undefined) ?? delimAtom.leftDelim;
         result += atomToSpeakableFragment('math', atom.body);
         result +=
           (delimAtom.rightDelim
-            ? PRONUNCIATION[delimAtom.rightDelim]
+            ? pronunciation[delimAtom.rightDelim]
             : undefined) ?? delimAtom.rightDelim;
       }
 
@@ -552,12 +578,12 @@ function atomToSpeakableFragment(
 
       if (mode === 'text') result += speechText(atomValue);
       else {
-        if (atom.type === 'mbin') result += '<break time="150ms"/>';
+        if (atom.type === 'mbin') result += pause(150);
 
         if (atomValue) {
           const value =
-            PRONUNCIATION[atomValue] ||
-            (latexValue ? PRONUNCIATION[latexValue.trim()] : '');
+            pronunciation[atomValue] ||
+            (latexValue ? pronunciation[latexValue.trim()] : '');
           if (value) result += ' ' + value;
           else {
             const spokenName = latexValue
@@ -568,7 +594,7 @@ function atomToSpeakableFragment(
           }
         } else result += atomToSpeakableFragment('math', atom.body);
 
-        if (atom.type === 'mbin') result += '<break time="150ms"/>';
+        if (atom.type === 'mbin') result += pause(150);
       }
 
       break;
@@ -591,19 +617,19 @@ function atomToSpeakableFragment(
             let sub = atomToSpeakableFragment('math', atom.subscript);
             sub = sub.trim();
             result +=
-              ' the summation from <break time="200ms"/>' +
+              ` the summation from ${pause(200)}` +
               sub +
-              '<break time="200ms"/> to  <break time="200ms"/>' +
+              `${pause(200)} to  ${pause(200)}` +
               sup +
-              '<break time="200ms"/> of <break time="150ms"/>';
+              `${pause(200)} of ${pause(150)}`;
             supsubHandled = true;
           } else if (!atom.hasEmptyBranch('subscript')) {
             let sub = atomToSpeakableFragment('math', atom.subscript);
             sub = sub.trim();
             result +=
-              ' the summation from <break time="200ms"/>' +
+              ` the summation from ${pause(200)}` +
               sub +
-              '<break time="200ms"/> of <break time="150ms"/>';
+              `${pause(200)} of ${pause(150)}`;
             supsubHandled = true;
           } else result += ' the summation of';
         } else if (trimLatex === '\\prod') {
@@ -616,19 +642,19 @@ function atomToSpeakableFragment(
             let sub = atomToSpeakableFragment('math', atom.subscript);
             sub = sub.trim();
             result +=
-              ' the product from <break time="200ms"/>' +
+              ` the product from ${pause(200)}` +
               sub +
-              '<break time="200ms"/> to <break time="200ms"/>' +
+              `${pause(200)} to ${pause(200)}` +
               sup +
-              '<break time="200ms"/> of <break time="150ms"/>';
+              `${pause(200)} of ${pause(150)}`;
             supsubHandled = true;
           } else if (!atom.hasEmptyBranch('subscript')) {
             let sub = atomToSpeakableFragment('math', atom.subscript);
             sub = sub.trim();
             result +=
-              ' the product from <break time="200ms"/>' +
+              ` the product from ${pause(200)}` +
               sub +
-              '<break time="200ms"/> of <break time="150ms"/>';
+              `${pause(200)} of ${pause(150)}`;
             supsubHandled = true;
           } else result += ' the product  of ';
         } else if (trimLatex === '\\int') {
@@ -641,13 +667,13 @@ function atomToSpeakableFragment(
             let sub = atomToSpeakableFragment('math', atom.subscript);
             sub = sub.trim();
             result +=
-              ' the integral from <break time="200ms"/>' +
+              ` the integral from ${pause(200)}` +
               emph(sub) +
-              '<break time="200ms"/> to <break time="200ms"/>' +
+              `${pause(200)} to ${pause(200)}` +
               emph(sup) +
-              ' <break time="200ms"/> of ';
+              ` ${pause(200)} of `;
             supsubHandled = true;
-          } else result += ' the integral of <break time="200ms"/> ';
+          } else result += ` the integral of ${pause(200)} `;
         } else if (
           trimLatex === '\\operatorname' ||
           trimLatex === '\\operatorname*'
@@ -655,8 +681,8 @@ function atomToSpeakableFragment(
           result += atomsAsText(atom.body) + ' ';
         else if (typeof atom.value === 'string') {
           const value =
-            PRONUNCIATION[atom.value] ??
-            (atom.command ? PRONUNCIATION[atom.command] : undefined);
+            pronunciation[atom.value] ??
+            (atom.command ? pronunciation[atom.command] : undefined);
           result += value ? value : ' ' + atom.value;
         } else if (atom.command) {
           if (atom.command === '\\mathop')
@@ -686,11 +712,9 @@ function atomToSpeakableFragment(
   if (!supsubHandled && !atom.hasEmptyBranch('superscript')) {
     let sup = atomToSpeakableFragment(mode, atom.superscript);
     sup = sup.trim();
-    const sup2 = globalThis.MathfieldElement.textToSpeechMarkup
-      ? speechMarkupToText(sup)
-      : sup;
+    const sup2 = markup ? speechMarkupToText(sup) : sup;
     if (isAtomic(atom.superscript)) {
-      if (mode === 'math') {
+      if (markup && mode === 'math') {
         const id = atomicID(atom.superscript);
         if (id) result += '<mark name="' + id + '"/>';
       }
@@ -700,20 +724,10 @@ function atomToSpeakableFragment(
       else if (sup2 === '3') result += ' cubed ';
       else if (Number.isNaN(Number.parseInt(sup2)))
         result += ' to the ' + sup + '; ';
-      else {
-        result +=
-          ' to the <say-as interpret-as="ordinal">' +
-          sup2 +
-          '</say-as> power; ';
-      }
+      else result += ` to the ${ordinal(sup2)} power; `;
     } else if (Number.isNaN(Number.parseInt(sup2)))
       result += ' raised to the ' + sup + '; ';
-    else {
-      result +=
-        ' raised to the <say-as interpret-as="ordinal">' +
-        sup2 +
-        '</say-as> power; ';
-    }
+    else result += ` raised to the ${ordinal(sup2)} power; `;
   }
 
   if (!supsubHandled && !atom.hasEmptyBranch('subscript')) {
@@ -802,9 +816,7 @@ export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
       .replace(/<say-as[^>]*>/g, '')
       .replace(/<\/say-as>/g, '');
   } else {
-    // If no markup was requested, or 'mac' markup, but we're not on a mac,
-    // remove any that we may have
-    // Strip out the SSML markup
+    // Fall back to plain text for unsupported markup modes.
     if (mfe.textToSpeechMarkup) result = speechMarkupToText(result);
     result = result.replace(/\s{2,}/g, ' ');
   }
