@@ -125,10 +125,10 @@ export function onKeystroke(
       (!model.selectionIsPlaceholder || placeholderReplaced)
     ) {
       if (keystroke === '[Backspace]') {
-        // If last operation was a shortcut conversion, "undo" the
-        // conversion, otherwise, discard the last keystroke
-        if (mathfield.undoManager.lastOp === 'insert-shortcut')
-          selector = 'undo';
+        // If the last operation was a shortcut conversion, its keystrokes go
+        // with it, otherwise, discard the last keystroke
+        if (mathfield.undoManager.lastOp === 'substitute-shortcut')
+          mathfield.flushInlineShortcutBuffer();
         else buffer.pop();
       } else if (!mightProducePrintableCharacter(evt)) {
         // It was a non-alpha character (PageUp, End, etc...)
@@ -481,7 +481,7 @@ export function onKeystroke(
           ModeEditor.insert(model, ' ', { style, mode: 'text' });
         }
 
-        mathfield.snapshot();
+        mathfield.snapshot('substitute-shortcut');
 
         // If as a result of the substitution the selection is not collapsed,
         // the substitution inserted a place holder. Reset the buffer.
