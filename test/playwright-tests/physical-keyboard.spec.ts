@@ -1066,3 +1066,19 @@ test('German Mac layout: the ^ dead key followed by 2 is a superscript (#2529)',
     await page.locator('#mf-1').evaluate((e: MathfieldElement) => e.mode)
   ).toBe('math');
 });
+
+test('typing ~ in math mode shows a tilde (#3150)', async ({ page }) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  await page.locator('#mf-1').pressSequentially('x~y');
+
+  const [latex, shown] = await page
+    .locator('#mf-1')
+    .evaluate((mfe: MathfieldElement) => [
+      mfe.value,
+      mfe.shadowRoot!.querySelector('.ML__base')!.textContent,
+    ]);
+
+  expect(latex).toBe('x\\~y');
+  expect(shown).toBe('x~y');
+});

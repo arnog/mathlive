@@ -235,3 +235,18 @@ describe('GENFRAC (issue #3048)', () => {
     );
   });
 });
+
+describe('TILDE (issue #3150)', () => {
+  const values = (latex: string, parseMode: 'math' | 'text') =>
+    parseLatex(latex, { parseMode }).map((atom) => atom.value);
+
+  test('`\\~` in math mode is a tilde, and does not swallow what follows', () => {
+    expect(values('x\\~y+1', 'math')).toEqual(['x', '~', 'y', '+', '1']);
+    expect(Atom.serialize(parseLatex('x\\~y+1'), {})).toBe('x\\~y+1');
+  });
+
+  test('`\\~` in text mode is the tilde accent', () => {
+    expect(values('\\~n', 'text')).toEqual(['ñ']);
+    expect(values('\\~{}', 'text')).toEqual(['~']);
+  });
+});
