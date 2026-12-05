@@ -52,6 +52,11 @@ abstract class MathStaticElement extends HTMLElement {
   private _mathMLContainer?: HTMLDivElement;
   private _observer?: IntersectionObserver;
   private _hasRendered = false;
+  private _autoLabel: string | null = null;
+  // render() only writes to the shadow DOM, so observing the light DOM can't loop
+  private _contentObserver = new MutationObserver(() => {
+    if (this._hasRendered) this.render();
+  });
 
   constructor() {
     super();
@@ -115,6 +120,12 @@ abstract class MathStaticElement extends HTMLElement {
     // Lazy load fonts globally (performance optimization)
     ensureFontsLoaded();
 
+    this._contentObserver.observe(this, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+
     // Use Intersection Observer for deferred rendering (performance optimization)
     if ('IntersectionObserver' in window && !this._hasRendered) {
       this._observer = new IntersectionObserver(
@@ -136,6 +147,7 @@ abstract class MathStaticElement extends HTMLElement {
 
   disconnectedCallback(): void {
     this._observer?.disconnect();
+    this._contentObserver.disconnect();
   }
 
   attributeChangedCallback(
@@ -280,6 +292,8 @@ abstract class MathStaticElement extends HTMLElement {
         this._errorFallback.style.display = 'none';
         this._renderContainer.style.display = 'none';
         this._removeMathML();
+        this._hasRendered = true; // so later content changes re-render
+        this._removeAutoLabel();
         return;
       }
 
@@ -353,6 +367,7 @@ abstract class MathStaticElement extends HTMLElement {
       this._errorFallback.textContent = this.textContent ?? '';
       this._errorFallback.style.display = 'block';
       this._removeMathML();
+      this._removeAutoLabel();
 
       // Dispatch error event
       this.dispatchEvent(
@@ -370,12 +385,15 @@ abstract class MathStaticElement extends HTMLElement {
    */
   private _updateAccessibility(latex: string): void {
     // Only set ARIA label if user hasn't provided one
-    if (!this.hasAttribute('aria-label')) {
+    const current = this.getAttribute('aria-label');
+    if (current === null || current === this._autoLabel) {
       try {
         const speakableText = convertLatexToSpeakableText(latex);
         this.setAttribute('aria-label', speakableText);
+        this._autoLabel = speakableText;
       } catch (error) {
         console.warn('Could not generate speakable text:', error);
+        this._removeAutoLabel();
       }
     }
 
@@ -416,6 +434,15 @@ abstract class MathStaticElement extends HTMLElement {
     } catch (error) {
       console.warn('Could not generate MathML:', error);
     }
+  }
+
+  private _removeAutoLabel(): void {
+    if (
+      this._autoLabel !== null &&
+      this.getAttribute('aria-label') === this._autoLabel
+    )
+      this.removeAttribute('aria-label');
+    this._autoLabel = null;
   }
 
   /**
