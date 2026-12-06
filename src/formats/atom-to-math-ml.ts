@@ -265,10 +265,10 @@ function scanText(stream: MathMLStream, final: number, options) {
   let superscript = indexOfSuperscriptInNumber(stream);
   if (superscript >= 0 && superscript < final) final = superscript;
 
-  while (stream.index < final && stream.atoms[stream.index].mode === 'text') {
-    mathML += stream.atoms[stream.index].value
-      ? stream.atoms[stream.index].value
-      : ' ';
+  while (stream.index < final) {
+    const atom = stream.atoms[stream.index];
+    if (atom.mode !== 'text' || typeof atom.value !== 'string') break;
+    mathML += atom.value;
     stream.index += 1;
   }
 
@@ -610,8 +610,8 @@ function toString(atoms) {
  *
  */
 function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
-  if (atom.mode === 'text')
-    return `<mi${makeID(atom.id, options)}>${xmlEscape(atom.value)}</mi>`;
+  if (atom.mode === 'text' && typeof atom.value === 'string')
+    return `<mtext${makeID(atom.id, options)}>${xmlEscape(atom.value)}</mtext>`;
 
   // For named SVG atoms, map to a Unicode char
   const SVG_CODE_POINTS = {
@@ -1147,9 +1147,8 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
       result += toMathML(atom.body, options);
       break;
     case 'text':
-      result += `<mtext ${makeID(atom.id, options)}x>${xmlEscape(
-        atom.value
-      )}</mtext>`;
+      if (typeof atom.value === 'string')
+        result += `<mtext${makeID(atom.id, options)}>${xmlEscape(atom.value)}</mtext>`;
       break;
     default:
       if (atom.command === '\\displaystyle') {
