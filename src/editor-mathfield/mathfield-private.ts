@@ -215,6 +215,7 @@ export class _Mathfield implements Mathfield, KeyboardDelegateInterface {
   private valueOnFocus: string;
   private focusBlurInProgress = false;
   private programmaticFocusInProgress = false;
+  private explicitlyBlurred = false;
 
   private geometryChangeTimer: ReturnType<typeof requestAnimationFrame>;
 
@@ -1448,6 +1449,9 @@ If you are using Vue, this may be because you are using the runtime-only build o
   }
 
   blur(): void {
+    this.explicitlyBlurred = true;
+    this.focusRestoreController?.abort();
+    this.focusRestoreController = undefined;
     this.disconnectFromVirtualKeyboard();
     if (!this.hasFocus()) return;
     this.keyboardDelegate.blur();
@@ -1804,6 +1808,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     this.focusBlurInProgress = true;
     this.blurred = false;
+    this.explicitlyBlurred = false;
 
     // The name may come from a `<label>` or `aria-labelledby` target whose
     // text changed since the last update
@@ -1859,6 +1864,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
         this.element?.contains(activeElement) ||
         this.element?.shadowRoot?.contains(activeElement);
       if (
+        this.explicitlyBlurred ||
         _Mathfield._globallyFocusedMathfield !== this ||
         (activeElement !== activeElementOnFocus && !isInsideThisMathfield)
       ) {
@@ -1965,7 +1971,10 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     hideEnvironmentPopover();
 
-    if (MathfieldElement.restoreFocusWhenDocumentFocused) {
+    if (
+      !this.explicitlyBlurred &&
+      MathfieldElement.restoreFocusWhenDocumentFocused
+    ) {
       //
       // When the document/window loses focus, for example by switching
       // to another tab, the mathfield will be blured. When the window

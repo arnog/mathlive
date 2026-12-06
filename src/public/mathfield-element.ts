@@ -976,7 +976,8 @@ export class MathfieldElement extends HTMLElement implements Mathfield {
 
   /**
    * When switching from a tab to one that contains a mathfield that was
-   * previously focused, restore the focus to the mathfield.
+   * previously focused, restore the focus to the mathfield. Calling
+   * `blur()` explicitly prevents it from regaining focus on return.
    *
    * This is behavior consistent with `<textarea>`, however it can be
    * disabled if it is not desired.
