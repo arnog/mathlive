@@ -102,14 +102,22 @@ export function perform(
       return false;
     }
 
-    if (/^(delete|add)/.test(selector)) {
-      if (selector !== 'deleteBackward') mathfield.flushInlineShortcutBuffer();
-      mathfield.snapshot(selector);
-    }
+    const recordEdit = /^(delete|add)/.test(selector);
+    if (recordEdit && selector !== 'deleteBackward')
+      mathfield.flushInlineShortcutBuffer();
 
     if (!/^complete/.test(selector)) removeSuggestion(mathfield);
 
+    const rootBefore = mathfield.model.root;
+    const changeCounter = rootBefore.changeCounter;
     COMMANDS[selector]!.fn(mathfield.model, ...args);
+
+    if (
+      recordEdit &&
+      (mathfield.model.root !== rootBefore ||
+        rootBefore.changeCounter !== changeCounter)
+    )
+      mathfield.snapshot(selector);
 
     updateAutocomplete(mathfield);
 
