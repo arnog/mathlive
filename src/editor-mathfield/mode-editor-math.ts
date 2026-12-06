@@ -744,6 +744,16 @@ function isImplicitArg(atom: Atom): boolean {
   // Check for scientific notation patterns
   if (isPartOfScientificNotation(atom)) return true;
 
+  // The built-in numeric constants are macros for single upright symbols.
+  if (
+    atom.type === 'macro' &&
+    ['\\exponentialE', '\\imaginaryI', '\\imaginaryJ'].includes(atom.command) &&
+    atom.body?.length === 2 &&
+    atom.body[1].type === 'mord'
+  ) {
+    return true;
+  }
+
   if (
     atom.type &&
     /^(mord|surd|subsup|leftright|mop|mclose)$/.test(atom.type)
