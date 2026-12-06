@@ -51,9 +51,12 @@ export class PointerTracker {
     PointerTracker.controller?.abort();
     PointerTracker.controller = undefined;
 
-    if (typeof PointerTracker.pointerId === 'number') {
-      PointerTracker.element!.releasePointerCapture(PointerTracker.pointerId);
-      PointerTracker.pointerId = undefined;
+    const { element, pointerId } = PointerTracker;
+    PointerTracker.element = undefined;
+    PointerTracker.pointerId = undefined;
+
+    if (pointerId !== undefined && element?.hasPointerCapture(pointerId)) {
+      element.releasePointerCapture(pointerId);
     }
   }
 }
