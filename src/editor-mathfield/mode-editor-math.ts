@@ -9,6 +9,7 @@ import { parseLatex } from '../core/parser';
 import { fromJson } from '../core/atom';
 import { Atom } from '../core/atom-class';
 import { ArrayAtom } from '../atoms/array';
+import { GroupAtom } from '../atoms/group';
 import { LeftRightAtom } from '../atoms/leftright';
 
 import { range } from '../editor-model/selection-utils';
@@ -327,7 +328,11 @@ export class MathModeEditor extends ModeEditor {
 
       const cursor = model.at(model.position);
       if (cursor) {
-        cursor.parent!.addChildrenAfter(newAtoms, cursor);
+        const atomsToInsert = joinAdjacentScripts(
+          newAtoms,
+          cursor.rightSibling
+        );
+        cursor.parent!.addChildrenAfter(atomsToInsert, cursor);
       } else {
         // cursor can be null when deferred implicit arg deletion
         // leaves model.position pointing past the last atom
@@ -427,6 +432,32 @@ export class MathModeEditor extends ModeEditor {
 
     return true;
   }
+}
+
+function joinAdjacentScripts(
+  atoms: readonly Atom[],
+  following: Atom | undefined
+): readonly Atom[] {
+  const base = atoms[atoms.length - 2];
+  const script = atoms[atoms.length - 1];
+  if (!base || script.type !== 'subsup' || following?.type !== 'subsup')
+    return atoms;
+
+  const branches = ['subscript', 'superscript'] as const;
+  if (
+    branches.some((branch) => script.branch(branch) && following.branch(branch))
+  ) {
+    // The existing script uses the newly scripted base as a single group.
+    return [...atoms.slice(0, -2), new GroupAtom([base, script], 'math')];
+  }
+
+  // Complementary scripts share one base, including in the MathML export.
+  for (const branch of branches) {
+    if (following.branch(branch))
+      script.setChildren(following.removeBranch(branch), branch);
+  }
+  following.parent!.removeChild(following);
+  return atoms;
 }
 
 function convertStringToAtoms(
