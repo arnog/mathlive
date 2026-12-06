@@ -2,6 +2,49 @@ import type { MathfieldElement } from '../../src/public/mathfield-element';
 
 import { test, expect } from '@playwright/test';
 
+for (const { key, inside, outside, hidden, remaining } of [
+  {
+    key: 'Backspace',
+    inside: 2,
+    outside: 1,
+    hidden: String.raw`x\left.2\right)y`,
+    remaining: String.raw`\left.2\right)y`,
+  },
+  {
+    key: 'Delete',
+    inside: 3,
+    outside: 4,
+    hidden: String.raw`x\left(2\right.y`,
+    remaining: String.raw`x\left(2\right.`,
+  },
+]) {
+  test(`${key} can leave a group through an invisible delimiter`, async ({
+    page,
+  }) => {
+    await page.goto('/dist/playwright-test-page/');
+    const field = page.locator('#mf-1');
+    await field.focus();
+    await field.evaluate((mfe: MathfieldElement, position) => {
+      mfe.value = String.raw`x\left(2\right)y`;
+      mfe.position = position;
+    }, inside);
+    const readState = () =>
+      field.evaluate((mfe: MathfieldElement) => ({
+        value: mfe.value,
+        position: mfe.position,
+      }));
+
+    await field.press(key);
+    expect(await readState()).toEqual({ value: hidden, position: inside });
+
+    await field.press(key);
+    expect(await readState()).toEqual({ value: hidden, position: outside });
+
+    await field.press(key);
+    expect((await readState()).value).toBe(remaining);
+  });
+}
+
 // #1691
 test('right parenthesis first', async ({ page }) => {
   await page.goto('/dist/playwright-test-page/');
