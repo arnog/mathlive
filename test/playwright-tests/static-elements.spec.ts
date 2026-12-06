@@ -48,3 +48,77 @@ for (const tag of ['math-span', 'math-div']) {
     expect(result.second).toEqual(expected);
   });
 }
+
+for (const tag of ['math-span', 'math-div']) {
+  test(`<${tag}> keeps its aria-label in sync with its content`, async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async (tag) => {
+      const rendered = (element: Element) =>
+        new Promise((r) =>
+          element.addEventListener('render', r, { once: true })
+        );
+      const make = async (latex: string, label?: string) => {
+        const element = document.createElement(tag);
+        if (label) element.setAttribute('aria-label', label);
+        const done = rendered(element);
+        element.textContent = latex;
+        document.body.prepend(element);
+        await done;
+        return element;
+      };
+      const label = (e: Element) => e.getAttribute('aria-label');
+
+      const expected = label(await make('\\frac{1}{2}'));
+
+      const a = await make('x^2');
+      const initial = label(a);
+      let done = rendered(a);
+      a.textContent = '\\frac{1}{2}';
+      await done;
+      const afterText = label(a);
+
+      const b = await make('x^2');
+      done = rendered(b);
+      b.textContent = '\\frac{1}{2}';
+      b.setAttribute('mode', 'displaystyle');
+      await done;
+      await new Promise((r) => setTimeout(r));
+      const afterBoth = label(b);
+
+      const custom = await make('x^2', 'mine');
+      done = rendered(custom);
+      custom.textContent = '\\frac{1}{2}';
+      await done;
+
+      // Setting the label to the generated text still makes it the author's
+      const pinned = await make('x^2');
+      const pinnedLabel = label(pinned);
+      pinned.setAttribute('aria-label', pinnedLabel!);
+      done = rendered(pinned);
+      pinned.textContent = '\\frac{1}{2}';
+      await done;
+
+      a.textContent = '';
+      await new Promise((r) => setTimeout(r));
+      const afterEmpty = label(a);
+
+      return {
+        expected,
+        initial,
+        afterText,
+        afterBoth,
+        afterEmpty,
+        custom: label(custom),
+        pinnedLabel,
+        pinned: label(pinned),
+      };
+    }, tag);
+    expect(result.initial).not.toBe(result.expected);
+    expect(result.afterText).toBe(result.expected);
+    expect(result.afterBoth).toBe(result.expected);
+    expect(result.custom).toBe('mine');
+    expect(result.pinned).toBe(result.pinnedLabel);
+    expect(result.afterEmpty).toBeNull();
+  });
+}
