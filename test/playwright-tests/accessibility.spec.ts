@@ -18,6 +18,29 @@ async function addMarkup(page: Page, html: string): Promise<void> {
 const sink = (page: Page, id: string) =>
   page.locator(`#${id} .ML__keyboard-sink`);
 
+test('mathfield live regions stay within a scroll panel', async ({ page }) => {
+  await addMarkup(
+    page,
+    '<div id="outer" style="position:relative;height:220px">' +
+      '<div id="panel" style="overflow:auto;height:160px">' +
+      '<div style="height:500px"></div>' +
+      '<math-field>x^2</math-field><math-field readonly>y^2</math-field>' +
+      '</div></div>'
+  );
+
+  const outer = page.locator('#outer');
+  const measureOverflow = () =>
+    outer.evaluate((element) => element.scrollHeight - element.clientHeight);
+
+  expect(await measureOverflow()).toBe(0);
+  const scrollTop = await page.locator('#panel').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(0);
+  expect(await measureOverflow()).toBe(0);
+});
+
 test('keyboard sink is named by the host aria-label', async ({ page }) => {
   await addMarkup(
     page,
