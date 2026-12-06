@@ -14,6 +14,7 @@ import { joinLatex } from '../core/tokenizer';
 import { AXIS_HEIGHT, BASELINE_SKIP } from '../core/font-metrics';
 import { convertDimensionToEm } from '../core/registers-utils';
 
+import type { LeftRightAtom } from './leftright';
 import { PlaceholderAtom } from './placeholder';
 import { isMatrixEnvironment } from '../latex-commands/environment-types';
 import type { AtomJson, Branch, ToLatexOptions } from 'core/types';
@@ -526,12 +527,34 @@ export class ArrayAtom extends Atom {
       body.push(outrow);
     }
 
-    // For inline array environments, align the first row's baseline rather than
-    // centering around the math axis to avoid blank space above (see issue #2512)
-    const offset =
-      this.environmentName === 'array' && !this.isMultiline
-        ? body[0].height // Align to first row's baseline
-        : totalHeight / 2 + AXIS_HEIGHT; // Center around math axis
+    let container = this.parent;
+    let branch = this.parentBranch;
+    // Groups, macros and untyped style commands keep their body's alignment.
+    while (
+      container &&
+      branch === 'body' &&
+      (container.type === 'group' ||
+        container.type === 'macro' ||
+        container.type === undefined)
+    ) {
+      branch = container.parentBranch;
+      container = container.parent;
+    }
+    const fence =
+      container?.type === 'leftright' && branch === 'body'
+        ? (container as LeftRightAtom)
+        : undefined;
+    const hasVisibleFence = [fence?.leftDelim, fence?.rightDelim].some(
+      (delim) => delim && delim !== '.' && delim !== '?'
+    );
+
+    // Delimiters are centered on the math axis. Center a fenced array with
+    // them, and keep the first-row alignment of bare inline arrays (#2512).
+    const alignFirstRow =
+      this.environmentName === 'array' && !this.isMultiline && !hasVisibleFence;
+    const offset = alignFirstRow
+      ? body[0].height
+      : totalHeight / 2 + AXIS_HEIGHT;
     const contentCols: Box[] = [];
     for (let colIndex = 0; colIndex < nc; colIndex++) {
       const stack: VBoxElementAndShift[] = [];
@@ -647,9 +670,7 @@ export class ArrayAtom extends Atom {
       classes: ['ML__mtable', ...this.classes].join(' '),
     });
 
-    // For inline array environments, adjust the box height/depth to align
-    // properly with surrounding text (see issue #2512)
-    if (this.environmentName === 'array' && !this.isMultiline) {
+    if (alignFirstRow) {
       inner.height = body[0].height;
       inner.depth = totalHeight - body[0].height;
     }
