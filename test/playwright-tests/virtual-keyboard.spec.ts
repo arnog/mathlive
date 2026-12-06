@@ -36,6 +36,67 @@ type KeypressOptions = {
   afterKeyPress?: (identifier: KeycapIdentifier | string) => Promise<void>;
 };
 
+for (const { input, start, expected, mathml } of [
+  {
+    input: '2^3',
+    start: 0,
+    expected: '{2^2}^3',
+    mathml: '<msup><msup><mn>2</mn><mn>2</mn></msup><mn>3</mn></msup>',
+  },
+  {
+    input: 'a+2^3',
+    start: 2,
+    expected: 'a+{2^2}^3',
+    mathml: '<msup><msup><mn>2</mn><mn>2</mn></msup><mn>3</mn></msup>',
+  },
+  {
+    input: 'x_1^3',
+    start: 0,
+    expected: '{x^2}_1^3',
+    mathml:
+      '<msubsup><msup><mi>x</mi><mn>2</mn></msup><mn>1</mn><mn>3</mn></msubsup>',
+  },
+  {
+    input: 'x_1',
+    start: 0,
+    expected: 'x_1^2',
+    mathml: '<msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup>',
+  },
+]) {
+  test(`squaring the base of ${input} round-trips its scripts`, async ({
+    page,
+  }) => {
+    await page.goto('/dist/playwright-test-page/');
+    const field = page.locator('#mf-1');
+    await page.locator('.ML__virtual-keyboard-toggle').nth(0).click();
+    await field.evaluate(
+      (mfe: MathfieldElement, { input, start }) => {
+        mfe.value = input;
+        mfe.selection = { ranges: [[start, start + 1]] };
+      },
+      { input, start }
+    );
+    await keycapLocator(page, { value: '#@^2}' }).click();
+
+    const result = await field.evaluate((mfe: MathfieldElement) => ({
+      latex: mfe.value,
+      mathml: mfe.getValue('math-ml'),
+    }));
+    expect(result.latex).toBe(expected);
+    expect(result.mathml).toContain(mathml);
+
+    const reloaded = await field.evaluate((mfe: MathfieldElement, latex) => {
+      mfe.value = '';
+      mfe.value = latex;
+      return {
+        latex: mfe.getValue('latex-expanded'),
+        mathml: mfe.getValue('math-ml'),
+      };
+    }, result.latex);
+    expect(reloaded).toEqual(result);
+  });
+}
+
 test('virtual-keyboard-toggle visibility', async ({ page }) => {
   await page.goto('/dist/playwright-test-page/');
 
