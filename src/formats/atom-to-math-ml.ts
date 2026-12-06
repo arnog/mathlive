@@ -122,7 +122,7 @@ function scanIdentifier(stream: MathMLStream, final: number, options) {
 
   if (SPECIAL_IDENTIFIERS[atom.command]) {
     stream.index += 1;
-    let mathML = `<mi${makeID(atom.id, options)}${variantProp}>${
+    const mathML = `<mi${makeID(atom.id, options)}${variantProp}>${
       SPECIAL_IDENTIFIERS[atom.command]
     }</mi>`;
     if (
@@ -131,7 +131,7 @@ function scanIdentifier(stream: MathMLStream, final: number, options) {
       stream.lastType === 'mtext' ||
       stream.lastType === 'fence'
     )
-      mathML = INVISIBLE_TIMES + mathML;
+      stream.mathML += INVISIBLE_TIMES;
     if (!parseSubsup(mathML, stream, options)) {
       stream.mathML += mathML;
       stream.lastType = 'mi';

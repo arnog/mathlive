@@ -1,4 +1,5 @@
 import {
+  convertLatexToMathMl,
   convertLatexToMarkup,
   validateLatex,
 } from '../src/public/mathlive-ssr';
@@ -70,6 +71,30 @@ describe('CHARACTERS', () => {
     expect(convertLatexToMarkup(x)).toEqual(ref);
   });
 });
+describe('MATHML IDENTIFIER SCRIPTS', () => {
+  test.each([
+    [
+      String.raw`e\pi^2\sqrt x`,
+      '<mrow><mi>e</mi><mo>&#8290;</mo><msup><mi>&#x03c0;</mi><mn>2</mn></msup><msqrt><mi>x</mi></msqrt></mrow>',
+    ],
+    [
+      String.raw`e\pi_2^3`,
+      '<mrow><mi>e</mi><mo>&#8290;</mo><msubsup><mi>&#x03c0;</mi><mn>2</mn><mn>3</mn></msubsup></mrow>',
+    ],
+    [
+      String.raw`2\alpha_1`,
+      '<mrow><mn>2</mn><mo>&#8290;</mo><msub><mi>&#x03b1;</mi><mn>1</mn></msub></mrow>',
+    ],
+    [
+      String.raw`2\pi`,
+      '<mrow><mn>2</mn><mo>&#8290;</mo><mi>&#x03c0;</mi></mrow>',
+    ],
+    [String.raw`\pi^2`, '<msup><mi>&#x03c0;</mi><mn>2</mn></msup>'],
+  ])('%p keeps multiplication outside the script node', (latex, expected) => {
+    expect(convertLatexToMathMl(latex)).toBe(expected);
+  });
+});
+
 describe('EXPANSION PRIMITIVES', () => {
   test.each([
     // ['\\obeyspaces =   =', '=\\space\\space\\space='],
