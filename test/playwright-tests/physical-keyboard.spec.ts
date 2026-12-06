@@ -995,6 +995,54 @@ test('arrow keys visit the subscript before the superscript (#2966)', async ({
   ).toBe(String.raw`x_{a1}^{b2}`);
 });
 
+for (const { name, latex, composing, expected } of [
+  {
+    name: 'fraction numerator',
+    latex: String.raw`\frac{\placeholder{}}{\placeholder{}}`,
+    composing: '3',
+    expected: String.raw`\frac{3}{\placeholder{}}`,
+  },
+  {
+    name: 'fraction denominator',
+    latex: String.raw`\frac{x}{\placeholder{}}`,
+    composing: '8',
+    expected: String.raw`\frac{x}{8}`,
+  },
+  {
+    name: 'cancelled radical',
+    latex: String.raw`\sqrt{\placeholder{}}`,
+    composing: '',
+    expected: String.raw`\sqrt{\placeholder{}}`,
+  },
+]) {
+  test(`composition preserves the structure for ${name} (#3058)`, async ({
+    page,
+  }) => {
+    await page.goto('/dist/playwright-test-page/');
+    const outcome = await page.locator('#mf-1').evaluate(
+      (mfe: MathfieldElement, { latex, composing }) => {
+        mfe.value = '';
+        mfe.focus();
+        mfe.insert(latex, { selectionMode: 'placeholder' });
+        const sink = mfe.shadowRoot!.querySelector('[part="keyboard-sink"]')!;
+        const compose = (type: string, data: string) =>
+          sink.dispatchEvent(
+            new CompositionEvent(type, { data, bubbles: true })
+          );
+
+        compose('compositionstart', '');
+        const afterStart = mfe.value;
+        compose('compositionupdate', composing || '5');
+        compose('compositionend', composing);
+        return { afterStart, afterEnd: mfe.value };
+      },
+      { latex, composing }
+    );
+
+    expect(outcome).toEqual({ afterStart: latex, afterEnd: expected });
+  });
+}
+
 // On the German Mac layout `^` is a dead key: the browser composes it with the
 // next key and commits "^2" as one piece of text. MathLive replays composed text
 // as keystrokes, so the `^` must not be caught by a keybinding on its way to

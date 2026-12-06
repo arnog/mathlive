@@ -2019,8 +2019,11 @@ If you are using Vue, this may be because you are using the runtime-only build o
   }
 
   onCompositionStart(_composition: string): void {
-    // Clear the selection if there is one
-    deleteRange(this.model, range(this.model.selection), 'insertText');
+    const model = this.model;
+    // The insertion replaces a selected placeholder. Deleting it here can
+    // unwrap its parent, such as a fraction or a radical.
+    if (!model.selectionIsCollapsed && !model.selectionIsPlaceholder)
+      deleteRange(model, range(model.selection), 'insertText');
     const caretPoint = getCaretPoint(this.field!);
     if (!caretPoint) return;
     requestAnimationFrame(() => {
