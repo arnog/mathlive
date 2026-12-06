@@ -396,8 +396,8 @@ function scanOperator(stream: MathMLStream, final: number, options) {
   if (!atom) return false;
 
   const SPECIAL_OPERATORS = {
-    '\\ne': '&ne;',
-    '\\neq': '&ne;',
+    '\\ne': '\u2260',
+    '\\neq': '\u2260',
     '\\pm': '&#177;',
     '\\times': '&#215;',
     '\\colon': ':',
