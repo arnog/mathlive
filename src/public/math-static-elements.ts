@@ -53,6 +53,7 @@ abstract class MathStaticElement extends HTMLElement {
   private _observer?: IntersectionObserver;
   private _hasRendered = false;
   private _autoLabel: string | null = null;
+  private _writingLabel = false;
   // render() only writes to the shadow DOM, so observing the light DOM can't loop
   private _contentObserver = new MutationObserver(() => {
     if (this._hasRendered) this.render();
@@ -113,6 +114,7 @@ abstract class MathStaticElement extends HTMLElement {
       'letter-shape-style',
       'min-font-scale',
       'max-matrix-cols',
+      'aria-label',
     ];
   }
 
@@ -155,6 +157,11 @@ abstract class MathStaticElement extends HTMLElement {
     oldValue: string | null,
     newValue: string | null
   ): void {
+    if (name === 'aria-label') {
+      // Any write we did not make, even of the same value, hands the label to the author
+      if (!this._writingLabel) this._autoLabel = null;
+      return;
+    }
     if (oldValue !== newValue && this._hasRendered) this.render();
   }
 
@@ -385,12 +392,9 @@ abstract class MathStaticElement extends HTMLElement {
    */
   private _updateAccessibility(latex: string): void {
     // Only set ARIA label if user hasn't provided one
-    const current = this.getAttribute('aria-label');
-    if (current === null || current === this._autoLabel) {
+    if (this._autoLabel !== null || !this.hasAttribute('aria-label')) {
       try {
-        const speakableText = convertLatexToSpeakableText(latex);
-        this.setAttribute('aria-label', speakableText);
-        this._autoLabel = speakableText;
+        this._setAutoLabel(convertLatexToSpeakableText(latex));
       } catch (error) {
         console.warn('Could not generate speakable text:', error);
         this._removeAutoLabel();
@@ -437,12 +441,16 @@ abstract class MathStaticElement extends HTMLElement {
   }
 
   private _removeAutoLabel(): void {
-    if (
-      this._autoLabel !== null &&
-      this.getAttribute('aria-label') === this._autoLabel
-    )
-      this.removeAttribute('aria-label');
-    this._autoLabel = null;
+    if (this._autoLabel !== null) this._setAutoLabel(null);
+  }
+
+  // _autoLabel is non-null only while the aria-label attribute is ours
+  private _setAutoLabel(label: string | null): void {
+    this._writingLabel = true;
+    if (label === null) this.removeAttribute('aria-label');
+    else this.setAttribute('aria-label', label);
+    this._writingLabel = false;
+    this._autoLabel = label;
   }
 
   /**

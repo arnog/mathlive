@@ -91,6 +91,14 @@ for (const tag of ['math-span', 'math-div']) {
       custom.textContent = '\\frac{1}{2}';
       await done;
 
+      // Setting the label to the generated text still makes it the author's
+      const pinned = await make('x^2');
+      const pinnedLabel = label(pinned);
+      pinned.setAttribute('aria-label', pinnedLabel!);
+      done = rendered(pinned);
+      pinned.textContent = '\\frac{1}{2}';
+      await done;
+
       a.textContent = '';
       await new Promise((r) => setTimeout(r));
       const afterEmpty = label(a);
@@ -102,12 +110,15 @@ for (const tag of ['math-span', 'math-div']) {
         afterBoth,
         afterEmpty,
         custom: label(custom),
+        pinnedLabel,
+        pinned: label(pinned),
       };
     }, tag);
     expect(result.initial).not.toBe(result.expected);
     expect(result.afterText).toBe(result.expected);
     expect(result.afterBoth).toBe(result.expected);
     expect(result.custom).toBe('mine');
+    expect(result.pinned).toBe(result.pinnedLabel);
     expect(result.afterEmpty).toBeNull();
   });
 }
