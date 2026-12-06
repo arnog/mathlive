@@ -70,6 +70,15 @@ describe('CHARACTERS', () => {
     expect(convertLatexToMarkup(x)).toEqual(ref);
   });
 });
+
+describe('LOGICAL NEGATION', () => {
+  test.each(['\\neg', '\\lnot'])('%p has ordinary spacing', (command) => {
+    const [operator] = parseLatex(`${command} b`, { parseMode: 'math' });
+    expect(operator.type).toBe('mord');
+    expect(operator.value).toBe('¬');
+  });
+});
+
 describe('EXPANSION PRIMITIVES', () => {
   test.each([
     // ['\\obeyspaces =   =', '=\\space\\space\\space='],

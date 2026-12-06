@@ -641,9 +641,6 @@ defineSymbols(
 // 'ams' Relational Symbols
 defineSymbols(
   [
-    ['\\lnot', 0x00ac],
-    ['\\neg', 0x00ac],
-
     ['\\triangle', 0x25b3],
 
     ['\\subsetneq', 0x228a],
@@ -667,6 +664,8 @@ defineSymbols([
 // 'ams' Ordinary Symbols
 defineSymbols(
   [
+    ['\\lnot', 0x00ac],
+    ['\\neg', 0x00ac],
     ['\\blacktriangle', 0x25b2],
 
     ['\\hslash', 0x210f],
