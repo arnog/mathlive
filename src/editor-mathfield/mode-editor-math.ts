@@ -401,18 +401,12 @@ export class MathModeEditor extends ModeEditor {
         model.setSelection(placeholderOffset - 1, placeholderOffset);
         model.announce('move'); // Should have placeholder selected
       } else if (lastNewAtom) {
-        const body = lastNewAtom.body;
-        const hadEmptyBody = lastNewAtom.hasEmptyBranch('body');
-        if (body && hadEmptyBody) {
-          // Some commands have a body which behaves like a placeholder (such as square root)
-          model.setSelection(
-            model.offsetOf(body[0]),
-            model.offsetOf(body[body.length - 1]) + 1
-          );
-        } else {
-          // No placeholder found, move to right after what we just inserted
-          model.position = model.offsetOf(lastNewAtom);
-        }
+        // An empty body starts with a boundary atom. Place the caret there
+        // so typing fills the body instead of replacing its parent.
+        const bodyStart = lastNewAtom.hasEmptyBranch('body')
+          ? lastNewAtom.body?.[0]
+          : undefined;
+        model.position = model.offsetOf(bodyStart ?? lastNewAtom);
       }
     } else if (options.selectionMode === 'before') {
       // Do nothing: don't change the position.
