@@ -170,10 +170,8 @@ function scanIdentifier(stream: MathMLStream, final: number, options) {
 
     const lastType = stream.lastType;
 
-    if (mathML.endsWith('>f</mi>') || mathML.endsWith('>g</mi>')) {
-      mathML += APPLY_FUNCTION;
-      stream.lastType = 'applyfunction';
-    } else stream.lastType = /^<mo>(.*)<\/mo>$/.test(mathML) ? 'mo' : 'mi';
+    const appliesFunction = body === 'f' || body === 'g';
+    stream.lastType = appliesFunction ? 'applyfunction' : 'mi';
 
     if (!parseSubsup(mathML, stream, options)) {
       if (
@@ -185,6 +183,7 @@ function scanIdentifier(stream: MathMLStream, final: number, options) {
         mathML = INVISIBLE_TIMES + mathML;
       stream.mathML += mathML;
     }
+    if (appliesFunction) stream.mathML += APPLY_FUNCTION;
   }
 
   return result;
