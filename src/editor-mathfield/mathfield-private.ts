@@ -458,22 +458,48 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     const menuToggle =
       this.element!.querySelector<HTMLElement>('[part=menu-toggle]')!;
+    const showMenu = (ev: MouseEvent, modal: boolean) => {
+      if (ev.currentTarget !== menuToggle) return;
+      const menu = this.menu;
+      if (menu.state !== 'closed') return;
+      this.element!.classList.add('tracking');
+      const bounds = menuToggle.getBoundingClientRect();
+      menu.modifiers = keyboardModifiersFromEvent(ev);
+      const shown = menu.show({
+        target: menuToggle,
+        location: { x: bounds.left, y: bounds.bottom },
+        onDismiss: () => this.element!.classList.remove('tracking'),
+      });
+      if (shown && modal) menu.state = 'modal';
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+
+    let touchActivation = false;
     menuToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.currentTarget !== menuToggle) return;
-        const menu = this.menu;
-        if (menu.state !== 'closed') return;
-        this.element!.classList.add('tracking');
-        const bounds = menuToggle.getBoundingClientRect();
-        menu.modifiers = keyboardModifiersFromEvent(ev);
-        menu.show({
-          target: menuToggle,
-          location: { x: bounds.left, y: bounds.bottom },
-          onDismiss: () => this.element!.classList.remove('tracking'),
-        });
-        ev.preventDefault();
-        ev.stopPropagation();
+        if (this.menu.state !== 'closed') return;
+        touchActivation = ev.pointerType === 'touch';
+        if (touchActivation) ev.stopPropagation();
+        else showMenu(ev, false);
+      },
+      { signal }
+    );
+    menuToggle?.addEventListener(
+      'pointercancel',
+      () => {
+        touchActivation = false;
+      },
+      { signal }
+    );
+    menuToggle?.addEventListener(
+      'click',
+      (ev) => {
+        if (!touchActivation) return;
+        touchActivation = false;
+        // Open on the tap's click so it cannot dismiss the new scrim.
+        showMenu(ev, true);
       },
       { signal }
     );

@@ -192,11 +192,14 @@
   }
 }
 
-// Prevent pointer-down event on touch devices if the host isn't focused
-// this allows scrolling if you touch unfocused fields
+// Keep unfocused formula content out of hit testing so a touch can scroll.
 @media (hover: none) and (pointer: coarse) {
   :host(:not(:focus)) .ML__container {
     pointer-events: none;
+  }
+
+  .ML__menu-toggle {
+    pointer-events: auto;
   }
 }
 
