@@ -238,6 +238,9 @@ function getRangeBounds(
     if (options?.excludeAtomsWithBackground && atom.style.backgroundColor)
       continue;
 
+    // When the content wraps, the root spans all the lines
+    if (mathfield.options.wrap && !atom.parent) continue;
+
     const bounds = adjustForScrolling(
       mathfield,
       getAtomBounds(mathfield, atom),

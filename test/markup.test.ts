@@ -504,6 +504,16 @@ describe('WRAP', () => {
     expect(markup.split('ML__nobreak').length - 1).toBe(3);
     expect(markup).toContain('color:');
   });
+
+  test('does not break at the edges of a color run', () => {
+    // "ab +", "cdef"
+    expect(segments('a\\textcolor{red}{b+c}def')).toBe(2);
+  });
+
+  test('does not break inside a box', () => {
+    // "\\boxed{a+b} +", "c"
+    expect(segments('\\boxed{a+b}+c')).toBe(2);
+  });
 });
 
 // // \cos(|x| + |y|)

@@ -13,56 +13,57 @@ import { Box } from './box';
 export function applyLineBreaks(root: Box): Box {
   if (!root.children) return root;
 
+  const segments: Box[][] = [];
+  let segment: Box[] = [];
   let afterOperator = false;
 
-  const segment = (boxes: Box[]): Box[] => {
-    const result: Box[] = [];
-    let current: Box[] = [];
-
-    const flush = () => {
-      // A run of spacing boxes cannot be broken: it doesn't need a segment
-      if (current.some((box) => box.type !== 'skip'))
-        result.push(new Box(current, { classes: 'ML__nobreak' }));
-      else result.push(...current);
-      current = [];
-    };
-
-    for (const box of boxes) {
-      if (box.type === 'lift' && box.children && hasBreakPoint(box.children)) {
-        flush();
-        box.children = segment(box.children);
-        result.push(box);
-        continue;
-      }
-
-      current.push(box);
-
-      // Break after the space following an operator, so that the next line
-      // starts flush with its operand
-      if (box.type !== 'skip') afterOperator = isBreakPoint(box);
-      else if (afterOperator) {
-        flush();
-        afterOperator = false;
-      }
-    }
-
-    flush();
+  // A segment ends after the space following an operator, so that the next
+  // line starts flush with its operand
+  const endsSegment = (box: Box): boolean => {
+    const result = box.type === 'skip' && afterOperator;
+    afterOperator = box.type === 'bin' || box.type === 'rel';
     return result;
   };
 
-  root.children = segment(root.children);
+  const endSegment = () => {
+    if (segment.length > 0) segments.push(segment);
+    segment = [];
+  };
+
+  for (const box of root.children) {
+    if (box.type !== 'lift' || !box.children) {
+      segment.push(box);
+      if (endsSegment(box)) endSegment();
+      continue;
+    }
+
+    // The children of the root are runs of boxes sharing the same style.
+    // A run that spans several segments is repeated in each of them.
+    let run: Box[] = [];
+    for (const child of box.children) {
+      run.push(child);
+      if (endsSegment(child)) {
+        segment.push(withChildren(box, run));
+        endSegment();
+        run = [];
+      }
+    }
+    if (run.length > 0) segment.push(withChildren(box, run));
+  }
+  endSegment();
+
+  root.children = segments.map(
+    (boxes) => new Box(boxes, { classes: 'ML__nobreak' })
+  );
   return root;
 }
 
-function isBreakPoint(box: Box): boolean {
-  return box.type === 'bin' || box.type === 'rel';
-}
-
-/** A 'lift' box is a transparent wrapper: its children are part of the row */
-function hasBreakPoint(boxes: readonly Box[]): boolean {
-  return boxes.some(
-    (box) =>
-      isBreakPoint(box) ||
-      (box.type === 'lift' && box.children && hasBreakPoint(box.children))
-  );
+/** A copy of `box` with only some of its children */
+function withChildren(box: Box, children: Box[]): Box {
+  if (children.length === box.children!.length) return box;
+  const result: Box = Object.assign(Object.create(Box.prototype), box, {
+    children,
+  });
+  for (const child of children) child.parent = result;
+  return result;
 }
