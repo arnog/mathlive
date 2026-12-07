@@ -38,6 +38,7 @@ export interface KeyboardDelegate {
   hasFocus: () => boolean;
   setValue: (value: string) => void;
   setAriaLabel: (value: string) => void;
+  setAriaReadOnly: (value: boolean) => void;
   moveTo: (x: number, y: number) => void;
   dispose: () => void;
 }
@@ -331,11 +332,38 @@ export function delegateKeyboardEvents(
     setAriaLabel: (value: string): void =>
       keyboardSink.setAttribute('aria-label', value),
 
+    setAriaReadOnly: (value: boolean): void => {
+      // The default value of `aria-readonly` is `false`: remove the attribute
+      // instead of setting it to `"false"`.
+      //
+      // Chromium does not report this state in its accessibility tree: it
+      // ignores `aria-readonly` on an element that has
+      // `contenteditable="true"`. Do not set `contenteditable="false"` on the
+      // keyboard sink to correct this: in Safari, the Tab key then skips the
+      // keyboard sink, and a read-only mathfield cannot get the focus from
+      // the keyboard (the "tab focus" test in
+      // `test/playwright-tests/physical-keyboard.spec.ts` fails).
+      if (value) keyboardSink.setAttribute('aria-readonly', 'true');
+      else keyboardSink.removeAttribute('aria-readonly');
+    },
+
     setValue: (value: string): void => {
       if (keyboardSink.textContent === value) return;
       keyboardSink.textContent = value;
       // Move sink offscreen (Safari will display a visible selection otherwise)
       keyboardSink.style.left = `-1000px`;
+      // On iOS, setting the DOM selection scrolls the page to reveal it.
+      // The sink's static vertical position can be outside the (keyboard-
+      // shrunken) visual viewport, which triggers a large spurious scroll.
+      // Pin the sink vertically over the mathfield, clamped to the visual
+      // viewport, so the reveal is a no-op.
+      const vvTop = window.visualViewport?.offsetTop ?? 0;
+      const vvHeight = window.visualViewport?.height ?? window.innerHeight;
+      const top = Math.min(
+        Math.max(element.getBoundingClientRect().top, vvTop),
+        vvTop + vvHeight - 20
+      );
+      keyboardSink.style.top = `${top}px`;
       // Select the elements in the sink (Safari will not enable copy/paste if there isn't a selection)
       window.getSelection()?.selectAllChildren(keyboardSink);
     },

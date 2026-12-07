@@ -180,6 +180,26 @@ test('backslash to enter, enter to exit latex mode', async ({ page }) => {
   ).toBe('\\backslash lozenge');
 });
 
+test('focus moved away right after focusing a mathfield is kept', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  // A mathfield focuses its keyboard sink after a short delay. If the focus
+  // moves to another element before that delay ends, the mathfield must not
+  // take the focus back.
+  await page.evaluate(() => {
+    (document.getElementById('mf-1') as MathfieldElement).focus();
+    document.getElementById('ta-2')!.focus();
+  });
+  await page.waitForTimeout(200);
+
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('ta-2');
+  expect(
+    await page.locator('#mf-1').evaluate((e: MathfieldElement) => e.hasFocus())
+  ).toBe(false);
+});
+
 test('Select all/type to replace selection', async ({ page, browserName }) => {
   const modifierKey = /Mac|iPod|iPhone|iPad/.test(
     await page.evaluate(() => navigator.platform)
@@ -719,7 +739,9 @@ test('issue #2733: inline shortcut buffer should flush when field becomes empty'
   expect(latex).toBe('x');
 });
 
-test('backspace should not trap caret in empty latex group', async ({ page }) => {
+test('backspace should not trap caret in empty latex group', async ({
+  page,
+}) => {
   await page.goto('/dist/playwright-test-page/');
 
   await page.locator('#mf-1').pressSequentially('a\\');
@@ -769,7 +791,9 @@ test('fraction after parenthesized expression', async ({ page }) => {
   expect(latex).toBeTruthy();
 });
 
-test('fraction after parenthesized expression then ctrl+a delete retype', async ({ page }) => {
+test('fraction after parenthesized expression then ctrl+a delete retype', async ({
+  page,
+}) => {
   // Regression test for issue #2974: after building a fraction via the
   // keyboard sequence 5 ) Home ( End /, then Ctrl+A/Delete, typing should
   // still work (no orphaned parent references in the model)
@@ -810,7 +834,9 @@ test('fraction after parenthesized expression then ctrl+a delete retype', async 
   expect(latex).toBe('42');
 });
 
-test('fraction after parenthesized expression then more input', async ({ page }) => {
+test('fraction after parenthesized expression then more input', async ({
+  page,
+}) => {
   // Core regression test for issue #2974: fraction insertion should work
   await page.goto('/dist/playwright-test-page/');
 
@@ -869,7 +895,9 @@ test('fraction after complex parenthesized expression', async ({ page }) => {
   expect(final).not.toBe('');
 });
 
-test('select and wrap in parens then delete should not empty field (#2974)', async ({ page }) => {
+test('select and wrap in parens then delete should not empty field (#2974)', async ({
+  page,
+}) => {
   // Regression: typing 1, selecting it, typing ( to wrap in parens,
   // then pressing Delete should not make the mathfield empty/uninteractable
   await page.goto('/dist/playwright-test-page/');
@@ -900,7 +928,6 @@ test('select and wrap in parens then delete should not empty field (#2974)', asy
   expect(finalLatex).toBe('2');
 });
 
-
 async function tab(page) {
   await page.keyboard.press('Tab');
   // Wait some time for focus to change
@@ -912,3 +939,130 @@ async function shiftTab(page) {
   // Wait some time for focus to change
   await page.waitForTimeout(500);
 }
+
+test('lower bound is navigated before upper bound (#2966)', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  for (const [template, expected] of [
+    [String.raw`\int_{#?}^{#?}`, String.raw`\int_0^1`],
+    [String.raw`\sum_{#?}^{#?}`, String.raw`\sum_0^1`],
+  ]) {
+    await page.locator('#mf-1').evaluate((mfe: MathfieldElement, t) => {
+      mfe.value = '';
+      mfe.focus();
+      mfe.executeCommand(['insert', t]);
+    }, template);
+
+    // The lower bound placeholder is selected after the insertion
+    await page.locator('#mf-1').pressSequentially('0');
+    // Tab moves to the upper bound placeholder
+    await page.keyboard.press('Tab');
+    await page.locator('#mf-1').pressSequentially('1');
+
+    expect(
+      await page.locator('#mf-1').evaluate((e: MathfieldElement) => e.value)
+    ).toBe(expected);
+  }
+});
+
+test('arrow keys visit the subscript before the superscript (#2966)', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  await page.locator('#mf-1').evaluate((mfe: MathfieldElement) => {
+    mfe.value = 'x_{a}^{b}';
+  });
+  await page.locator('#mf-1').focus();
+  await page.locator('#mf-1').evaluate((mfe: MathfieldElement) => {
+    mfe.position = 0;
+  });
+
+  // Move after `x`, then into the subscript, after `a`
+  await page.locator('#mf-1').press('ArrowRight');
+  await page.locator('#mf-1').press('ArrowRight');
+  await page.locator('#mf-1').press('ArrowRight');
+  await page.locator('#mf-1').pressSequentially('1');
+  // Move into the superscript, after `b`
+  await page.locator('#mf-1').press('ArrowRight');
+  await page.locator('#mf-1').press('ArrowRight');
+  await page.locator('#mf-1').pressSequentially('2');
+
+  expect(
+    await page.locator('#mf-1').evaluate((e: MathfieldElement) => e.value)
+  ).toBe(String.raw`x_{a1}^{b2}`);
+});
+
+// On the German Mac layout `^` is a dead key: the browser composes it with the
+// next key and commits "^2" as one piece of text. MathLive replays composed text
+// as keystrokes, so the `^` must not be caught by a keybinding on its way to
+// becoming a superscript (#2529, #3066). A composition can only be driven
+// through the DevTools protocol, hence Chromium only.
+test('German Mac layout: the ^ dead key followed by 2 is a superscript (#2529)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'needs the DevTools protocol');
+
+  await page.goto('/dist/playwright-test-page/');
+  const cdp = await page.context().newCDPSession(page);
+  // Focus after attaching the session, or its first keystrokes miss the field
+  await page.locator('#mf-1').focus();
+  const press = async (key: string, code: string) => {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key,
+      code,
+      text: key,
+      unmodifiedText: key,
+    });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code });
+  };
+
+  // Keys that only the German layout produces, so that MathLive detects it
+  await press('x', 'KeyX');
+  await press('y', 'KeyZ');
+  await press('z', 'KeyY');
+  await press('ü', 'BracketLeft');
+
+  // The `^` dead key, then `2`: the OS commits "^2" as composed text
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'Dead',
+    code: 'Backquote',
+    windowsVirtualKeyCode: 229,
+  });
+  await cdp.send('Input.imeSetComposition', {
+    text: '^',
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'Dead',
+    code: 'Backquote',
+  });
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: '2',
+    code: 'Digit2',
+    windowsVirtualKeyCode: 229,
+  });
+  await cdp.send('Input.insertText', { text: '^2' });
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: '2',
+    code: 'Digit2',
+  });
+
+  await expect
+    .poll(() =>
+      page.locator('#mf-1').evaluate((e: MathfieldElement) => e.value)
+    )
+    .toBe('xyzü^2');
+  expect(
+    await page.locator('#mf-1').evaluate((e: MathfieldElement) => e.mode)
+  ).toBe('math');
+});

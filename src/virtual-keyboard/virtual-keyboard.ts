@@ -24,6 +24,7 @@ import { getCommandTarget, COMMANDS, parseCommand } from '../editor/commands';
 import { SelectorPrivate } from '../editor/types';
 
 import { isVirtualKeyboardMessage, VIRTUAL_KEYBOARD_MESSAGE } from './proxy';
+import { LAYOUTS } from './data';
 import {
   makeKeyboardElement,
   makeEditToolbar,
@@ -43,6 +44,20 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
   private _visible: boolean;
   private _element?: HTMLDivElement;
   private _rebuilding: boolean;
+  private readonly followViewportPan = (): void => {
+    const vv = window.visualViewport;
+    const style = this._element?.style;
+    if (!vv || !style) return;
+    // Mobile Chrome attaches position:fixed elements to the layout viewport,
+    // which on zoomable pages is sized for the minimum page scale — much
+    // larger than what's on screen. Scrolling then pans the visual viewport
+    // inside it (offsetLeft/offsetTop) without moving fixed elements, so pin
+    // the container to the visual viewport rect on every pan/resize.
+    style.setProperty('left', `${vv.offsetLeft}px`);
+    style.setProperty('top', `${vv.offsetTop}px`);
+    style.setProperty('width', `${vv.width}px`);
+    style.setProperty('height', `${vv.height}px`);
+  };
   private readonly observer: ResizeObserver;
   private originalContainerBottomPadding: string | null = null;
 
@@ -242,7 +257,7 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
 
   constructor() {
     this.targetOrigin = window.origin;
-    this.originValidator = 'none';
+    this.originValidator = 'same-origin';
 
     this._alphabeticLayout = 'auto';
     this._layouts = Object.freeze(['default']);
@@ -260,13 +275,7 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
 
     this.listeners = {};
 
-    try {
-      window.top?.addEventListener('message', this);
-    } catch (e) {
-      // We are in an iframe and the parent document is not accessible
-      // (different domains)
-      window.addEventListener('message', this);
-    }
+    window.addEventListener('message', this);
 
     // Listen for when a mathfield gets focused, and show
     // the virtual keyboard if needed
@@ -481,6 +490,13 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
         container.style.paddingBottom = padding
           ? `calc(${padding} + ${keyboardHeight}px)`
           : `${keyboardHeight}px`;
+
+        // Mobile Chrome pans the visual viewport over the (larger) layout
+        // viewport while fixed elements stay put; keep the keyboard pinned
+        // to the visible rect while it is shown.
+        window.visualViewport?.addEventListener('scroll', this.followViewportPan);
+        window.visualViewport?.addEventListener('resize', this.followViewportPan);
+        this.followViewportPan();
       }
       window.addEventListener('mouseup', this);
       window.addEventListener('blur', this);
@@ -539,6 +555,14 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
       window.removeEventListener('keydown', this, { capture: true });
       window.removeEventListener('keyup', this, { capture: true });
       window.removeEventListener('contextmenu', this, { capture: true });
+      window.visualViewport?.removeEventListener(
+        'scroll',
+        this.followViewportPan
+      );
+      window.visualViewport?.removeEventListener(
+        'resize',
+        this.followViewportPan
+      );
       hideVariantsPanel();
 
       releaseStylesheets();
@@ -588,24 +612,51 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
       | (FocusEvent & { type: 'blur' })
   ): void {
     if (isVirtualKeyboardMessage(evt)) {
-      if (!validateOrigin(evt.origin, this.originValidator)) {
-        throw new DOMException(
-          `Message from unknown origin (${evt.origin}) cannot be handled`,
-          'SecurityError'
-        );
+      if (!evt.source) return;
+      if (evt.source !== window) {
+        if (this.isSandbox) return;
+        if (!validateOrigin(evt.origin, this.originValidator)) return;
       }
-      if (evt.data.action === 'disconnect') {
+      const { action } = evt.data;
+      // Responses to proxies must never select a new command recipient.
+      if (
+        ![
+          'connect',
+          'disconnect',
+          'proxy-created',
+          'execute-command',
+          'show',
+          'hide',
+          'update-setting',
+          'update-toolbar',
+        ].includes(action)
+      )
+        return;
+
+      if (action === 'connect') {
+        // Do not let another frame take over an active keyboard. A hidden
+        // keyboard can be handed to the next focused mathfield frame.
+        if (
+          this._visible &&
+          this.connectedMathfieldWindow &&
+          evt.source !== this.connectedMathfieldWindow
+        )
+          return;
+        this.connectedMathfieldWindow = evt.source as Window;
+      } else if (action === 'proxy-created') {
+        // This is only a stateless synchronization request. It must not grant
+        // the sender control of the keyboard.
+      } else if (evt.source !== this.connectedMathfieldWindow) {
+        return;
+      }
+
+      if (action === 'update-setting' && !isValidSetting(evt.data)) return;
+
+      if (action === 'disconnect') {
         // Ignore ALL disconnect requests while VK is visible
         if (this._visible) return;
 
         this.connectedMathfieldWindow = undefined;
-      } else if (
-        evt.data.action !== 'update-setting' &&
-        evt.data.action !== 'proxy-created' &&
-        evt.data.action !== 'execute-command'
-      ) {
-        console.assert(evt.source !== undefined);
-        this.connectedMathfieldWindow = evt.source as Window;
       }
 
       this.handleMessage(evt.data, evt.source);
@@ -649,12 +700,12 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
   ): void {
     const { action } = msg;
     if (action === 'execute-command') {
-      const { command } = msg;
-      const commandTarget = getCommandTarget(command!);
-
       // If we're in the top window and receiving a message from an iframe,
       // don't handle it here (the iframe's mathfield will handle it)
       if (window === window.top && source !== window) return;
+
+      const { command } = msg;
+      const commandTarget = getCommandTarget(command!);
 
       // If we're receiving our own message for a mathfield command,
       // don't re-execute it here (the local mathfield will handle it)
@@ -669,9 +720,7 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
         'synchronize-proxy',
         {
           boundingRect: this.boundingRect,
-          alphabeticLayout: this._alphabeticLayout,
-          layouts: this._layouts,
-          editToolbar: this._editToolbar,
+          isShifted: this.isShifted,
         },
         source
       );
@@ -720,9 +769,7 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
         'synchronize-proxy',
         {
           boundingRect: this.boundingRect,
-          alphabeticLayout: this._alphabeticLayout,
-          layouts: this._layouts,
-          editToolbar: this._editToolbar,
+          isShifted: this.isShifted,
         },
         source
       );
@@ -867,8 +914,7 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
     command: SelectorPrivate | [SelectorPrivate, ...any[]]
   ): boolean {
     command = parseCommand(command) as
-      | SelectorPrivate
-      | [SelectorPrivate, ...any[]];
+      SelectorPrivate | [SelectorPrivate, ...any[]];
     if (!command) return false;
 
     let selector: SelectorPrivate;
@@ -896,7 +942,54 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
     window.removeEventListener('mouseup', this);
     window.removeEventListener('blur', this);
     window.removeEventListener('message', this);
+    window.visualViewport?.removeEventListener(
+      'scroll',
+      this.followViewportPan
+    );
+    window.visualViewport?.removeEventListener(
+      'resize',
+      this.followViewportPan
+    );
   }
+}
+
+/** Cross-window peers can select built-in settings, but cannot supply HTML,
+ * CSS, keycap overrides or commands through custom layout definitions. Custom
+ * layouts remain available through direct calls in the keyboard's host window.
+ */
+function isValidSetting(
+  msg: Extract<VirtualKeyboardMessage, { action: 'update-setting' }>
+): boolean {
+  if (
+    msg.alphabeticLayout !== undefined &&
+    !['auto', 'qwerty', 'azerty', 'qwertz', 'dvorak', 'colemak'].includes(
+      msg.alphabeticLayout
+    )
+  )
+    return false;
+  if (
+    msg.editToolbar !== undefined &&
+    !['none', 'default'].includes(msg.editToolbar)
+  )
+    return false;
+  if (msg.layouts !== undefined) {
+    const layouts = Array.isArray(msg.layouts) ? msg.layouts : [msg.layouts];
+    if (
+      !layouts.every((layout) => {
+        if (typeof layout === 'string') {
+          return (
+            layout === 'default' ||
+            layout === 'alphabetic' ||
+            Object.prototype.hasOwnProperty.call(LAYOUTS, layout)
+          );
+        }
+        return false;
+      })
+    )
+      return false;
+  }
+  if (msg.setKeycap !== undefined) return false;
+  return true;
 }
 
 function focusedMathfield(): MathfieldElement | null {
