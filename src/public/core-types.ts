@@ -1,10 +1,7 @@
 /** @category Styles */
 
 export type MathstyleName =
-  | 'displaystyle'
-  | 'textstyle'
-  | 'scriptstyle'
-  | 'scriptscriptstyle';
+  'displaystyle' | 'textstyle' | 'scriptstyle' | 'scriptscriptstyle';
 
 /** @internal  */
 export type ArgumentType =
@@ -67,6 +64,8 @@ export type ParseMode = 'math' | 'text' | 'latex';
 */
 export type ParserErrorCode =
   | 'unknown-command'
+  | 'invalid-alignedat'
+  | 'unsupported-alignedat-option'
   | 'invalid-command'
   | 'unbalanced-braces'
   | 'unknown-environment'
@@ -448,6 +447,7 @@ export type TabularEnvironment =
   | 'multline'
   | 'align'
   | 'align*'
+  | 'alignedat'
   | 'aligned'
   | 'eqnarray'
   | 'split'
@@ -478,17 +478,11 @@ export type AlignEnvironment =
 
 /** @internal */
 export type Environment =
-  | 'math'
-  | 'displaymath'
-  | 'center'
-  | TabularEnvironment;
+  'math' | 'displaymath' | 'center' | TabularEnvironment;
 
 /** @category MathJSON */
 export declare type Expression =
-  | number
-  | string
-  | { [key: string]: any }
-  | [Expression, ...Expression[]];
+  number | string | { [key: string]: any } | [Expression, ...Expression[]];
 
 /**
  *
@@ -542,10 +536,7 @@ export type InsertOptions = {
   format?: OutputFormat | 'auto';
 
   insertionMode?:
-    | 'replaceSelection'
-    | 'replaceAll'
-    | 'insertBefore'
-    | 'insertAfter';
+    'replaceSelection' | 'replaceAll' | 'insertBefore' | 'insertAfter';
 
   /**
      * Describes where the selection will be after the insertion:

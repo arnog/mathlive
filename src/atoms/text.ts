@@ -30,6 +30,8 @@ export class TextAtom extends Atom {
   }
 
   _serialize(_options: ToLatexOptions): string {
+    // Explicit control spaces retain literal runs/edge spaces across text import.
+    if (this.command === '\\ ' && this.value === ' ') return this.command;
     return this.verbatimLatex ?? charToLatex('text', this.value.codePointAt(0));
   }
 }

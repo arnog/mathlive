@@ -1,7 +1,7 @@
 import type { Dimension, Environment } from '../public/core-types';
 
 import { Atom } from '../core/atom-class';
-import { ArrayAtom, ColumnFormat } from '../atoms/array';
+import { alignedatColumns, ArrayAtom, ColumnFormat } from '../atoms/array';
 
 import {
   defineFunction,
@@ -153,6 +153,11 @@ defineRootEnvironment(['align', 'align*', 'eqnarray'], makeEnvironment, {
 });
 
 defineTabularEnvironment(['aligned'], '', makeEnvironment);
+defineTabularEnvironment(
+  'alignedat',
+  '[position:string]{pairs:string}',
+  makeEnvironment
+);
 
 // DefineEnvironment('alignat', '', function(name, args) {
 //     return {
@@ -329,6 +334,28 @@ export function makeEnvironment(
         minRows: 1,
       });
 
+    case 'alignedat': {
+      // The admitted native slice is one through four explicit pairs.
+      // Validation in scanEnvironment happens before allocating columns.
+      const pairs = Number(args[1]);
+      if (
+        !Number.isInteger(pairs) ||
+        pairs < 1 ||
+        pairs > 4 ||
+        content.some((row) => row.length > 2 * pairs)
+      ) {
+        throw new RangeError(
+          'alignedat requires 1..4 pairs without excess cells'
+        );
+      }
+      return new ArrayAtom(name, content, rowGaps, {
+        arraycolsep: 0,
+        columns: alignedatColumns(pairs),
+        minColumns: 2 * pairs,
+        minRows: 1,
+      });
+    }
+
     case 'aligned': {
       let colCount = 0;
       for (const row of content) colCount = Math.max(colCount, row.length);
@@ -490,10 +517,7 @@ function defaultColumns(
 }
 
 function casesColumns(maxCasesColumns: number = 10): ColumnFormat[] {
-  const columns: ColumnFormat[] = [];
-  for (let i = 0; i < maxCasesColumns; i++) {
-    if (i > 0) columns.push({ gap: 1 });
-    columns.push({ align: 'l' });
-  }
-  return columns;
+  // The array renderer inserts the standard gap between populated columns.
+  // An explicit gap before each potential column also pads the last real one.
+  return Array(maxCasesColumns).fill({ align: 'l' });
 }

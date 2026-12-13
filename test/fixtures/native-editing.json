@@ -1,0 +1,113 @@
+{
+  "fixtures": [
+    {
+      "id": "FX-02",
+      "latex": "\\begin{alignedat}{2}\na=b &\\iff c+d &&=e\\\\\n    &\\iff p+q &&=r+s\\\\\n    &         &&=u+v\\\\\n    &         &&<w\n\\end{alignedat}",
+      "expected": {
+        "rows": 4
+      }
+    },
+    {
+      "id": "FX-03",
+      "latex": "\\begin{alignedat}{3}\na=b &\\iff c+d &&=e   &&\\qquad\\text{comentario 1}\\\\\n    &\\iff p+q &&=r+s &&\\qquad\\text{comentario 2}\\\\\n    &         &&=u+v &&\\qquad\\text{comentario 3}\\\\\n    &         &&<w   &&\\qquad\\text{comentario 4}\n\\end{alignedat}",
+      "expected": {
+        "rows": 4
+      }
+    },
+    {
+      "id": "FX-04",
+      "latex": "\\begin{alignedat}{3}\nx^2=16 &\\iff |x| &&=\\sqrt{16} &&\\qquad\\text{Raíz cuadrada}\\\\\n       &         &&=\\sqrt{4^2} &&\\qquad\\text{Descomposición}\\\\\n       &         &&=4           &&\\qquad\\text{Simplificación}\\\\\n       &\\iff x   &&=\\pm4        &&\\qquad\\text{Valor absoluto}\n\\end{alignedat}",
+      "expected": {
+        "rows": 4
+      }
+    },
+    {
+      "id": "FX-05",
+      "latex": "\\begin{alignedat}{2}\n\\begin{cases}x+y=5\\\\x-y=1\\end{cases}\n&\\iff \\begin{cases}2x=6\\\\x-y=1\\end{cases}\n&&\\qquad\\text{Elimination}\\\\\n&\\iff \\begin{cases}x=3\\\\y=2\\end{cases}\n&&\\qquad\\text{Solution}\n\\end{alignedat}",
+      "expected": {}
+    },
+    {
+      "id": "FX-06",
+      "latex": "\\begin{alignedat}{2}\n        &\\begin{cases}x+y=5\\\\x-y=1\\end{cases}\n&&\\qquad\\text{Initial system}\\\\\n\\iff {} &\\begin{cases}2x=6\\\\x-y=1\\end{cases}\n&&\\qquad\\text{Elimination}\\\\\n\\iff {} &\\begin{cases}x=3\\\\y=2\\end{cases}\n&&\\qquad\\text{Solution}\n\\end{alignedat}",
+      "expected": {}
+    },
+    {
+      "id": "FX-07",
+      "latex": "\\begin{alignedat}{2}\nAB &=\n\\begin{pmatrix}1&2\\\\0&1\\end{pmatrix}\n\\begin{pmatrix}2&0\\\\3&1\\end{pmatrix}\n&&\\qquad\\text{Product}\\\\\n&=\\begin{pmatrix}8&2\\\\3&1\\end{pmatrix}\n&&\\qquad\\text{Result}\n\\end{alignedat}",
+      "expected": {}
+    },
+    {
+      "id": "FX-08",
+      "latex": "\\underbrace{1+\\cdots+1}_{n\\text{ terms}}=n",
+      "expected": {}
+    },
+    {
+      "id": "FX-10",
+      "latex": "\\begin{aligned}f(x=1)&=y\\\\a\\neg b&=c\\end{aligned}",
+      "expected": {
+        "rows": 2
+      }
+    },
+    {
+      "id": "FX-11",
+      "latex": "\\begin{alignedat}{3}\na &\\iff b &&=c &&\\\\\n  &       &&=d &&\n\\end{alignedat}",
+      "expected": {
+        "rows": 2
+      }
+    },
+    {
+      "id": "FX-13",
+      "latex": "\\begin{alignedat}{2}\na&=b&&\\qquad\\text{Short}\\\\\nc&=d&&\\qquad\\text{A longer explanatory comment}\n\\end{alignedat}",
+      "expected": {}
+    },
+    {
+      "id": "FX-14",
+      "latex": "\\begin{alignedat}{4}\na=b &\\iff c &&=d &&\\le e &&\\qquad\\text{First}\\\\\n    &\\iff f &&=g &&<h    &&\\qquad\\text{Second}\\\\\n    &       &&=i &&\\le j &&\\qquad\\text{Third}\n\\end{alignedat}",
+      "expected": {
+        "rows": 3
+      }
+    },
+    {
+      "id": "FX-20",
+      "latex": "\\begin{alignedat}{1}a&=\\notDefinedForThisFixture{x}\\end{alignedat}",
+      "expected": {}
+    },
+    {
+      "id": "FX-21",
+      "latex": "\\begin{alignedat}{2}\na&=b&&\\qquad\\text{A \\& B}\\\\\nc&=d&&\\qquad\\text{C}\n\\end{alignedat}",
+      "expected": {
+        "rows": 2
+      }
+    },
+    {
+      "id": "RF-13",
+      "latex": "\\left\\{\\begin{array}{rcrcl}x&+&y&=&1\\\\12345x&+&a_{12}y&=&2\\\\x&&&=&3\\end{array}\\right.",
+      "expected": {}
+    },
+    {
+      "id": "RF-14",
+      "latex": "\\left\\{\\begin{aligned}a_1x_1+a_2x_2&=b\\\\c_1x_1+c_2x_2&=d\\end{aligned}\\right.",
+      "expected": {}
+    },
+    {
+      "id": "RF-15",
+      "latex": "\\left\\{\\begin{aligned}x+y&=1\\\\y+x&=1\\end{aligned}\\right.",
+      "expected": {}
+    },
+    {
+      "id": "RF-16",
+      "latex": "\\left\\{\\begin{aligned}x^2+y&=1\\\\xy+x&=2\\end{aligned}\\right.",
+      "expected": {}
+    },
+    {
+      "id": "RF-17",
+      "latex": "\\begin{alignedat}{2}\n&\\left\\{\\begin{array}{rrrcl}x&+2y&-z&=&1\\\\2x&+y&+z&=&4\\\\-x&+y&+2z&=&-3\\end{array}\\right.\\\\\n\\iff{}&\\left\\{\\begin{array}{rrrcl}x&+2y&-z&=&1\\\\&-3y&+3z&=&2\\\\&3y&+z&=&-2\\end{array}\\right.&&\\quad\\begin{aligned}R_2&\\gets R_2-2R_1\\\\R_3&\\gets R_3+R_1\\end{aligned}\\\\\n\\iff{}&\\left\\{\\begin{array}{rrrcl}x&+2y&-z&=&1\\\\&-3y&+3z&=&2\\\\&&4z&=&0\\end{array}\\right.&&\\quad R_3\\gets R_3+R_2\\\\\n\\iff{}&\\left\\{\\begin{array}{rrrcl}x&&&=&\\frac73\\\\&y&&=&-\\frac23\\\\&&z&=&0\\end{array}\\right.&&\\quad\\text{Back substitution}\n\\end{alignedat}",
+      "expected": {}
+    },
+    {
+      "id": "RF-35",
+      "latex": "\\left\\{\\begin{aligned}x+y&=1\\\\y+x&=1\\end{aligned}\\right.",
+      "expected": {}
+    }
+  ]
+}
