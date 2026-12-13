@@ -1,5 +1,15 @@
 import type { Keybinding } from '../public/options';
 
+// Resolve the printed double quote using the active keyboard layout.
+const quoteLayouts = [
+  'apple.en-intl',
+  'windows.en-intl',
+  'linux.en',
+  'apple.french',
+  'windows.french',
+  'linux.french',
+];
+
 export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: 'left', command: 'moveToPreviousChar' },
   { key: 'right', command: 'moveToNextChar' },
@@ -36,15 +46,25 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: 'shift+ctrl+[ArrowLeft]', command: 'extendToGroupStart' },
   { key: 'shift+ctrl+[ArrowRight]', command: 'extendToGroupEnd' },
 
-  { key: '[Home]', command: 'moveToMathfieldStart' },
-  { key: 'cmd+[ArrowLeft]', command: 'moveToMathfieldStart' },
-  { key: 'shift+[Home]', command: 'extendToMathFieldStart' },
-  { key: 'shift+cmd+[ArrowLeft]', command: 'extendToMathFieldStart' },
+  { key: '[Home]', command: 'moveToRowStart' },
+  { key: 'cmd+[ArrowLeft]', command: 'moveToRowStart' },
+  { key: 'shift+[Home]', command: 'extendToRowStart' },
+  { key: 'shift+cmd+[ArrowLeft]', command: 'extendToRowStart' },
 
-  { key: '[End]', command: 'moveToMathfieldEnd' },
-  { key: 'cmd+[ArrowRight]', command: 'moveToMathfieldEnd' },
-  { key: 'shift+[End]', command: 'extendToMathFieldEnd' },
-  { key: 'shift+cmd+[ArrowRight]', command: 'extendToMathFieldEnd' },
+  { key: '[End]', command: 'moveToRowEnd' },
+  { key: 'cmd+[ArrowRight]', command: 'moveToRowEnd' },
+  { key: 'shift+[End]', command: 'extendToRowEnd' },
+  { key: 'shift+cmd+[ArrowRight]', command: 'extendToRowEnd' },
+
+  { key: 'ctrl+[Home]', command: 'moveToMathfieldStart' },
+  { key: 'ctrl+[End]', command: 'moveToMathfieldEnd' },
+  { key: 'ctrl+shift+[Home]', command: 'extendToMathFieldStart' },
+  { key: 'ctrl+shift+[End]', command: 'extendToMathFieldEnd' },
+  { key: 'cmd+[ArrowUp]', command: 'moveToMathfieldStart' },
+  { key: 'cmd+[ArrowDown]', command: 'moveToMathfieldEnd' },
+  { key: 'shift+cmd+[ArrowUp]', command: 'extendToMathFieldStart' },
+  { key: 'shift+cmd+[ArrowDown]', command: 'extendToMathFieldEnd' },
+  { key: 'ctrl+alt+m', command: 'toggleRowComment' },
 
   { key: '[Pageup]', command: 'moveToGroupStart' },
   { key: '[Pagedown]', command: 'moveToGroupEnd' },
@@ -266,15 +286,15 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   // only work with specific keyboard layouts
   //
   {
-    key: 'shift+[Quote]',
-    ifLayout: ['apple.en-intl', 'windows.en-intl', 'linux.en'],
+    key: '"',
+    ifLayout: quoteLayouts,
     ifMode: 'math',
     command: ['switchMode', 'text', '', ''],
     // command: ['switchMode', 'text', '', '«'],
   },
   {
-    key: 'shift+[Quote]',
-    ifLayout: ['apple.en-intl', 'windows.en-intl', 'linux.en'],
+    key: '"',
+    ifLayout: quoteLayouts,
     ifMode: 'text',
     command: ['switchMode', 'math', '', ''],
     // command: ['switchMode', 'math', '»', ''],

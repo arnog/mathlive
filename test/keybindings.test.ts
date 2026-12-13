@@ -79,3 +79,27 @@ describe('DEFAULT_KEYBINDINGS', () => {
     expect(commands).toEqual([['switchMode', 'latex', '', '\\']]);
   });
 });
+
+test.each([
+  APPLE_FRENCH,
+  WINDOWS_FRENCH,
+  LINUX_FRENCH,
+  APPLE_ENGLISH,
+  WINDOWS_ENGLISH,
+  LINUX_ENGLISH,
+])('double quotes switch modes without taking the digit 3 on $id', (layout) => {
+  const [bindings] = normalizeKeybindings(
+    DEFAULT_KEYBINDINGS,
+    detected(layout)
+  );
+  const french = layout.locale === 'fr';
+  const quote = french ? '[Digit3]' : 'shift+[Quote]';
+  const digit = french ? 'shift+[Digit3]' : '[Digit3]';
+  expect(
+    bindings.filter((b) => b.key === quote).map((b) => [b.ifMode, b.command])
+  ).toEqual([
+    ['math', ['switchMode', 'text', '', '']],
+    ['text', ['switchMode', 'math', '', '']],
+  ]);
+  expect(bindings.some((b) => b.key === digit)).toBe(false);
+});

@@ -198,6 +198,7 @@ export class _MenuListState implements MenuListState {
     // Remove all the children
     // Note: when we update a menu list, we do not recreate the element:
     // popover may depend on that element remaining the same
+    const focused = this._element.matches(':focus-within');
     this._element.textContent = '';
 
     // Add all visible items
@@ -207,6 +208,21 @@ export class _MenuListState implements MenuListState {
     this._element
       .querySelector('li:first-of-type')
       ?.setAttribute('tabindex', '0');
+
+    // Changing modifiers can rebuild an open menu. Removing the focused
+    // item sends subsequent arrow keys to the document unless we restore it.
+    // Removing the old item can fire blur listeners that focus another control.
+    const active = this._element.ownerDocument.activeElement;
+    if (
+      focused &&
+      this.activeMenuItem &&
+      (!active ||
+        active === this._element.ownerDocument.body ||
+        this._element.matches(':focus-within'))
+    ) {
+      this.activeMenuItem.active = true;
+      this.activeMenuItem.element?.focus({ preventScroll: true });
+    }
   }
 
   /**
@@ -274,7 +290,8 @@ export class _MenuListState implements MenuListState {
     }
 
     if (value) value.element?.focus({ preventScroll: true });
-    else this._element?.focus({ preventScroll: true });
+    else if (this._element?.matches(':focus-within'))
+      this._element.focus({ preventScroll: true });
   }
 
   /** First activable menu item */
@@ -451,7 +468,8 @@ export class _MenuListState implements MenuListState {
     suppressFocusEvents();
 
     // Change the focus to avoid a spurious blur event
-    this.parentMenu?.element?.focus();
+    if (this._element.matches(':focus-within'))
+      this.parentMenu?.element?.focus();
 
     this._element?.parentNode?.removeChild(this._element);
 

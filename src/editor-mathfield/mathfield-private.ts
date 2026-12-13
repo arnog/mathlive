@@ -1,7 +1,6 @@
 import { isWithinUnlockedPrompt } from '../editor-model/prompt-utils';
 import type {
   ContentChangeOptions,
-  Keybinding,
   KeyboardLayoutName,
 } from '../public/options';
 import type { Mathfield } from '../public/mathfield';
@@ -68,7 +67,10 @@ import {
   get as getOptions,
   effectiveMode,
 } from './options';
-import { normalizeKeybindings } from '../editor/keybindings';
+import {
+  normalizeKeybindings,
+  type NormalizedKeybinding,
+} from '../editor/keybindings';
 import {
   setKeyboardLayoutLocale,
   getActiveKeyboardLayout,
@@ -199,7 +201,7 @@ export class _Mathfield implements Mathfield, KeyboardDelegateInterface {
 
   readonly keyboardDelegate: Readonly<KeyboardDelegate>;
 
-  _keybindings?: readonly Keybinding[]; // Normalized keybindings (raw ones in config)
+  _keybindings?: readonly NormalizedKeybinding[]; // Normalized keybindings (raw ones in config)
   keyboardLayout: KeyboardLayoutName;
 
   inlineShortcutBuffer: {
@@ -760,7 +762,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     return 'some';
   }
 
-  get keybindings(): readonly Keybinding[] {
+  get keybindings(): readonly NormalizedKeybinding[] {
     if (this._keybindings) return this._keybindings;
 
     const [keybindings, errors] = normalizeKeybindings(
