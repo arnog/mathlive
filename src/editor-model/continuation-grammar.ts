@@ -281,6 +281,41 @@ export function isWholeRootExpression(
       )
   );
 }
+
+// In a logical step, a trailing text run can describe the preceding
+// expression. Keep it in the same cell, outside the operator grammar.
+export function hasTextPredicate(parts: readonly Atom[]): boolean {
+  const start = parts.findIndex((a) => a.mode === 'text');
+  if (
+    start <= 0 ||
+    !parts.slice(start).every((a) => a.type === 'text' && a.value)
+  )
+    return false;
+  let end = start;
+  while (
+    end &&
+    parts[end - 1].type === 'spacing' &&
+    parts[end - 1].command !== '\\qquad'
+  )
+    end--;
+  const math = parts.slice(0, end);
+  return isWholeRootExpression(math) && outerAtoms(math).every(relationOperand);
+}
+
+// A quantified domain and the statement after its comma belong to the
+// same proposition. The membership sign is not a continuation axis.
+function quantifiedStatement(parts: readonly Atom[]): boolean {
+  if (!['\\forall', '\\exists'].includes(parts[0]?.command ?? '')) return false;
+  const comma = outerAtoms(parts).find(
+    (a) => a.type === 'mpunct' && a.value === ','
+  );
+  if (!comma) return false;
+  const at = parts.indexOf(comma);
+  return (
+    isMembership(parts.slice(1, at)) && !!completeRelation(parts.slice(at + 1))
+  );
+}
+
 export function naturalRootPlan(
   atoms: readonly Atom[],
   { leadingConnector = false, allowEmptyOperands = true } = {}
@@ -327,6 +362,8 @@ export function naturalRootPlan(
   const validSide = (parts: readonly Atom[]) =>
     !!completeRelation(parts) ||
     proposition(parts) ||
+    (logicals.length > 0 &&
+      (hasTextPredicate(parts) || quantifiedStatement(parts))) ||
     (isWholeRootExpression(parts) &&
       outerAtoms(parts).every(relationOperand)) ||
     (allowEmptyOperands && logicals.length === 1 && !parts.length);

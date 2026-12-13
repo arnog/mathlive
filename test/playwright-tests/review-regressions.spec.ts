@@ -943,3 +943,71 @@ test('custom shift+tab alias leaves an automatic continuation intact', async ({
   await keys(page, 'Shift+Tab');
   expect(await f.evaluate((m: MathfieldElement) => m.value)).toBe(before);
 });
+
+for (const policy of [true, 'auto'] as const)
+  test(
+    'logical continuation after a mixed predicate with ' + policy,
+    async ({ page }) => {
+      const f = await field(
+        page,
+        String.raw`\forall x\in\mathbb{R}, f(x)=C\iff f`
+      );
+      await f.evaluate(
+        (m: MathfieldElement, v) => (m.experimentalRowContinuation = v),
+        policy
+      );
+      await keys(page, 'Shift+Quote');
+      await page.keyboard.type('constante');
+      await keys(page, 'Shift+Quote');
+      const before = await f.evaluate(
+        (m: MathfieldElement) =>
+          [m.value, m.position, m.lastOffset, m.mode] as const
+      );
+      expect(before[1]).toBe(before[2]);
+      expect(before[3]).toBe('math');
+      await keys(page, 'Enter');
+      const read = () => f.evaluate((m: MathfieldElement) => m.value);
+      const after = await read();
+      expect(after.match(/\\iff/g)).toHaveLength(2);
+      expect(after).toContain(String.raw`f\text{constante}`);
+      await keys(page, 'Control+z');
+      expect(await read()).toBe(before[0]);
+      expect(
+        await f.evaluate((m: MathfieldElement) => [m.position, m.mode])
+      ).toEqual([before[1], 'math']);
+      await keys(page, 'Control+Shift+z');
+      expect(await read()).toBe(after);
+      await f.evaluate((m: MathfieldElement, value) => {
+        m.value = value;
+        m.position = m.lastOffset;
+        m.focus();
+      }, before[0]);
+      await keys(page, 'Enter');
+      expect(await read()).toBe(after);
+      await keys(page, 'g', 'Shift+Quote');
+      await page.keyboard.type('continua');
+      await keys(page, 'Shift+Quote', 'Enter');
+      expect((await read()).match(/\\iff/g)).toHaveLength(3);
+    }
+  );
+
+test('mixed logical steps preserve explicit spacing and respect disabled row keys', async ({
+  page,
+}) => {
+  const source = String.raw`x=1\iff f\,\text{constante}`;
+  for (const enabled of [false, true]) {
+    const f = await field(page, source);
+    const before = await f.evaluate((m: MathfieldElement, enabled) => {
+      m.experimentalRowContinuation = enabled;
+      m.executeCommand(['switchMode', 'math']);
+      return m.value;
+    }, enabled);
+    await keys(page, 'Enter');
+    const after = await f.evaluate((m: MathfieldElement) => m.value);
+    if (!enabled) expect(after).toBe(before);
+    else {
+      expect(after.match(/\\iff/g)).toHaveLength(2);
+      expect(after).toContain(String.raw`f\,\text{constante}`);
+    }
+  }
+});

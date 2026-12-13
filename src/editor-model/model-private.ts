@@ -132,7 +132,7 @@ export class _Model implements Model {
       }
       this.silenceNotifications = didSuppress;
       this.contentDidChange(changeOption);
-      this.selectionDidChange();
+      this.selectionDidChange(!!options?.type);
     }
     this.silenceNotifications = wasSuppressing;
   }
@@ -930,7 +930,7 @@ export class _Model implements Model {
     this.silenceNotifications = save;
   }
 
-  selectionDidChange(): void {
+  selectionDidChange(restoringHistory = false): void {
     // The mathfield could be undefined if the mathfield was disposed
     // while the selection was changing
     if (!this.mathfield) return;
@@ -938,7 +938,7 @@ export class _Model implements Model {
     const save = this.silenceNotifications;
     if (!save) {
       this.silenceNotifications = true;
-      this.mathfield.onSelectionDidChange();
+      this.mathfield.onSelectionDidChange(restoringHistory);
     }
 
     this.silenceNotifications = save;

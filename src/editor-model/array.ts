@@ -1,5 +1,6 @@
 import {
   hasCompleteOperand,
+  hasTextPredicate,
   hasIndependentRelation,
   completeRelation,
   isWholeRootExpression,
@@ -756,6 +757,8 @@ function alignedStep(
   const rhs = cell.slice(2);
   const logical = isLogicalConnector(prefix.command);
   const relation = logical ? completeRelation(rhs) : undefined;
+  if (logical && hasTextPredicate(rhs))
+    return { step: col, prefix, relation: undefined };
   const predicate = relation || (logical && isMembership(rhs));
   if (
     (rhs.length
@@ -923,8 +926,7 @@ function continueNaturalRoot(model: _Model, checkOnly: boolean): boolean {
   if (
     atoms.length > 128 ||
     (model.at(model.position) !== atoms[atoms.length - 1] && !fromComment) ||
-    model.at(model.position).parent !== root ||
-    atoms.some((a) => a.mode !== 'math')
+    model.at(model.position).parent !== root
   )
     return false;
   if (

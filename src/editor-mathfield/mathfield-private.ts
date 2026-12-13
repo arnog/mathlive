@@ -1756,7 +1756,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     this.undoManager?.reset();
   }
 
-  onSelectionDidChange(): void {
+  onSelectionDidChange(restoringHistory = false): void {
     const model = this.model;
 
     // Keep the content of the keyboard sink in sync with the selection.
@@ -1803,8 +1803,9 @@ If you are using Vue, this may be because you are using the runtime-only build o
         else if (latexGroup && sibling?.mode !== 'latex')
           model.position = pos - 1;
         else {
-          // We may have moved from math to text, or text to math.
-          this.switchMode(mode);
+          // A restored caret may be in math mode just after a text run.
+          // Switching modes here would snapshot a new edit and discard redo.
+          if (!restoringHistory) this.switchMode(mode);
         }
       }
     }
