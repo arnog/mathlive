@@ -2,6 +2,9 @@ import { register } from '../editor/commands';
 import type { _Model } from './model-private';
 import { LETTER_AND_DIGITS } from '../latex-commands/definitions-utils';
 import { move, skip } from './commands';
+import { convertToCases } from './selection-to-system';
+import { rowEdge, selectRow } from './row-navigation';
+import { toggleRowComment } from './array';
 import { range } from './selection-utils';
 
 /**
@@ -146,6 +149,19 @@ function boundary(
 
 register(
   {
+    selectRow,
+    moveToRowStart: (model) => {
+      const target = rowEdge(model, 'start');
+      return model.setSelection(target, target);
+    },
+    moveToRowEnd: (model) => {
+      const target = rowEdge(model, 'end');
+      return model.setSelection(target, target);
+    },
+    extendToRowStart: (model) =>
+      model.setSelection(model.anchor, rowEdge(model, 'start')),
+    extendToRowEnd: (model) =>
+      model.setSelection(model.anchor, rowEdge(model, 'end')),
     selectGroup: (model) => {
       const result = selectGroup(model);
       if (!result) model.announce('plonk');
@@ -206,4 +222,9 @@ register(
     },
   },
   { target: 'model', changeSelection: true }
+);
+
+register(
+  { toggleRowComment: (model) => toggleRowComment(model), convertToCases },
+  { target: 'model', canUndo: true, changeContent: true, changeSelection: true }
 );

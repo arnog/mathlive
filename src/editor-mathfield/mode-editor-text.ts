@@ -3,6 +3,12 @@ import type { InsertOptions } from '../public/core-types';
 import { parseLatex } from '../core/core';
 import type { ContextInterface } from '../core/types';
 import { Atom } from '../core/atom-class';
+import { TextAtom } from '../atoms/text';
+import {
+  isInRowComment,
+  canInsertRowCommentText,
+  preserveEmptyRootCommentContinuation,
+} from '../editor-model/array';
 import { _Model } from '../editor-model/model-private';
 import { range } from '../editor-model/selection-utils';
 import { applyStyleToUnstyledAtoms } from '../editor-model/styling';
@@ -20,6 +26,22 @@ export class TextModeEditor extends ModeEditor {
     if (!data) return false;
 
     const text = typeof data === 'string' ? data : data.getData('text/plain');
+    if (isInRowComment(mathfield.model)) {
+      const model = mathfield.model;
+      if (
+        !text ||
+        !canInsertRowCommentText(model, text) ||
+        !model.canApplyEdit({ inputType: 'insertFromPaste', data: text })
+      )
+        return false;
+      mathfield.runStructuralTransaction(() => {
+        if (!this.insert(model, text, { silenceNotifications: true }))
+          throw Error('COMMENT_PASTE_STATE_CHANGED');
+      });
+      model.contentDidChange({ inputType: 'insertFromPaste' });
+      requestUpdate(mathfield);
+      return true;
+    }
 
     if (
       text &&
@@ -45,8 +67,16 @@ export class TextModeEditor extends ModeEditor {
   }
 
   insert(model: _Model, text: string, options: InsertOptions = {}): boolean {
-    if (!model.contentWillChange({ data: text, inputType: 'insertText' }))
-      return false;
+    const comment =
+      options.insertionMode !== 'replaceAll' && isInRowComment(model);
+    const event = { data: text, inputType: 'insertText' as const };
+    if (comment) {
+      if (
+        !canInsertRowCommentText(model, text, options) ||
+        (!options.silenceNotifications && !model.canApplyEdit(event))
+      )
+        return false;
+    } else if (!model.contentWillChange(event)) return false;
     if (!options.insertionMode) options.insertionMode = 'replaceSelection';
     if (!options.selectionMode) options.selectionMode = 'placeholder';
     if (!options.format) options.format = 'auto';
@@ -56,6 +86,10 @@ export class TextModeEditor extends ModeEditor {
 
     const contentWasChanging = model.silenceNotifications;
     model.silenceNotifications = true;
+
+    const restoreRootComment = comment
+      ? preserveEmptyRootCommentContinuation(model)
+      : undefined;
 
     //
     // Delete any selected items
@@ -73,7 +107,9 @@ export class TextModeEditor extends ModeEditor {
     else if (options.insertionMode === 'insertAfter')
       model.collapseSelection('forward');
 
-    const newAtoms = convertStringToAtoms(text, model.mathfield.context);
+    const newAtoms = comment
+      ? Array.from(text, (ch) => new TextAtom(ch === ' ' ? '\\ ' : '', ch, {}))
+      : convertStringToAtoms(text, model.mathfield.context);
     // Some atoms may already have a style (for example if there was an
     // argument, i.e. the selection, that this was applied to).
     // So, don't apply style to atoms that are already styled, but *do*
@@ -83,6 +119,8 @@ export class TextModeEditor extends ModeEditor {
 
     const cursor = model.at(model.position);
     const lastNewAtom = cursor.parent!.addChildrenAfter(newAtoms, cursor);
+
+    restoreRootComment?.();
 
     // Prepare to dispatch notifications
     // (for selection changes, then content change)

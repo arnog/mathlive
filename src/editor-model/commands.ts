@@ -9,6 +9,12 @@ import { getCommandSuggestionRange } from '../editor-mathfield/mode-editor-latex
 import { PromptAtom } from '../atoms/prompt';
 import { getLocalDOMRect } from 'editor-mathfield/utils';
 import { _Mathfield } from 'editor-mathfield/mathfield-private';
+import {
+  adjacentStep,
+  isMatrixFencePosition,
+  extendSelectedRows,
+  verticalTargets,
+} from './row-navigation';
 import { deleteRange } from './delete';
 
 /*
@@ -309,6 +315,31 @@ export function move(
     if (from !== undefined && to !== undefined) model.deleteAtoms([from, to]);
   }
 
+  if (
+    options.extend &&
+    (direction === 'upward' || direction === 'downward') &&
+    extendSelectedRows(model, direction === 'upward' ? -1 : 1)
+  )
+    return true;
+
+  if (
+    !options.extend &&
+    model.selectionIsCollapsed &&
+    (direction === 'upward' || direction === 'downward')
+  ) {
+    const up = direction === 'upward';
+    const targets = adjacentStep(model, up ? -1 : 1);
+    if (targets?.length) {
+      moveToClosestAtomVertically(
+        model,
+        model.at(model.position),
+        targets,
+        false,
+        up ? 'up' : 'down'
+      );
+      return true;
+    }
+  }
   if (direction === 'upward') return moveUpward(model, options);
   if (direction === 'downward') return moveDownward(model, options);
 
@@ -334,7 +365,17 @@ export function move(
     pos = model.position;
     if (!isValidPosition(model, pos))
       pos = nextValidPosition(model, pos, direction);
-  } else pos = nextValidPosition(model, pos, direction);
+  } else {
+    pos = nextValidPosition(model, pos, direction);
+    if (
+      model.mathfield.options?.experimentalRowContinuation &&
+      !model.mathfield.hasEditablePrompts &&
+      pos >= 0 &&
+      pos <= model.lastOffset &&
+      isMatrixFencePosition(model.at(pos))
+    )
+      pos = nextValidPosition(model, pos, direction);
+  }
 
   if (pos < 0 || pos > model.lastOffset) {
     // We're going out of bounds
@@ -399,27 +440,17 @@ function getClosestAtomToXPosition(
   search: readonly Atom[],
   x: number
 ): Atom {
-  let prevX = Infinity;
-
-  let i = 0;
-  for (; i < search.length; i++) {
-    const atom = search[i];
+  let distance = Infinity;
+  let closest = search[0];
+  for (const atom of search) {
     const el = mathfield.getHTMLElement(atom);
-
     if (!el) continue;
-
-    const toX = getLocalDOMRect(el).right;
-    const abs = Math.abs(x - toX);
-
-    if (abs <= prevX) {
-      // minimise distance to x
-      prevX = abs;
-    } else {
-      // this element is further away
-      break;
-    }
+    const dx = Math.abs(x - getLocalDOMRect(el).right);
+    if (dx > distance) break;
+    closest = atom;
+    distance = dx;
   }
-  return search[i - 1];
+  return closest;
 }
 
 function moveToClosestAtomVertically(
@@ -436,7 +467,8 @@ function moveToClosestAtomVertically(
     : toAtoms.filter((a) => a.type === 'prompt' && !a.captureSelection);
 
   // calculate best atom to put cursor at based on real x coordinate
-  const fromX = getLocalDOMRect(model.mathfield.getHTMLElement(fromAtom)).right;
+  const origin = model.mathfield.getHTMLElement(fromAtom);
+  const fromX = origin ? getLocalDOMRect(origin).right : 0;
   const targetSelection =
     model.offsetOf(
       getClosestAtomToXPosition(model.mathfield, editableAtoms, fromX)
@@ -513,7 +545,12 @@ function moveUpward(model: _Model, options?: { extend: boolean }): boolean {
     if (atom.parentBranch[0] < 1) return handleDeadEnd();
 
     const rowAbove = atom.parentBranch[0] - 1;
-    const aboveCell = arrayAtom.getCell(rowAbove, atom.parentBranch[1])!;
+    const aboveCell = verticalTargets(
+      model,
+      arrayAtom,
+      rowAbove,
+      atom.parentBranch[1]
+    );
 
     // Check if the cell has any editable regions
     const cellHasPrompt = aboveCell.some(
@@ -586,7 +623,12 @@ function moveDownward(model: _Model, options?: { extend: boolean }): boolean {
       return handleDeadEnd();
 
     const rowBelow = atom.parentBranch[0] + 1;
-    const belowCell = arrayAtom.getCell(rowBelow, atom.parentBranch[1])!;
+    const belowCell = verticalTargets(
+      model,
+      arrayAtom,
+      rowBelow,
+      atom.parentBranch[1]
+    );
 
     // Check if the cell has any editable regions
     const cellHasPrompt = belowCell.some(

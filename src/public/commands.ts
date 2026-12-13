@@ -22,12 +22,7 @@ import type { Mathfield, Model } from './mathfield';
  * @category Speech
  */
 export type SpeechScope =
-  | 'all'
-  | 'selection'
-  | 'left'
-  | 'right'
-  | 'group'
-  | 'parent';
+  'all' | 'selection' | 'left' | 'right' | 'group' | 'parent';
 
 // @revisit: maybe a command attribute instead?
 /**
@@ -177,6 +172,88 @@ export interface Commands {
    * @category Array
    */
   addRowAfter: (model: Model) => boolean;
+  /** Insert a complete pair before the active alignedat pair (maximum four). */
+  addColumnPairBefore: (model: Model) => boolean;
+  /** Insert a complete pair after the active alignedat pair (maximum four). */
+  addColumnPairAfter: (model: Model) => boolean;
+  /** Remove the active alignedat pair and contents; retain at least one pair. */
+  removeColumnPair: (model: Model) => boolean;
+  /** Clear the active alignedat cell, preserving its structural slot. */
+  clearArrayCell: (model: Model) => boolean;
+  /** Continue a chosen alignedat lane or a supported natural equation/logical chain.
+   * Optional experimental keyboard policy; mid-cell splitting is separate.
+   * @category Array
+   */
+  continueAlignedRow: (model: Model) => boolean;
+  /** Move to the first cell of the next existing pair on the same alignedat row.
+   * Math context only; refuses inner structures and transient rows.
+   * Native text-zone Tab and host-focus behavior remain unchanged.
+   * @category Array
+   */
+  moveToNextAlignmentGroup: (model: Model) => boolean;
+  /** Move to the first cell of the previous existing pair on the same row.
+   * @category Array
+   */
+  moveToPreviousAlignmentGroup: (model: Model) => boolean;
+  /** Split the active alignedat cell suffix and later mathematical cells into a row.
+   * The original row retains its dedicated comment group. One native undo step.
+   * @category Array
+   */
+  splitAlignedRow: (model: Model) => boolean;
+  /** Remove a generated continuation prefix, then cancel its wholly empty row.
+   * Refuses authored/imported rows or continuations changed by other edits.
+   * @category Array
+   */
+  backspaceAlignedRow: (model: Model) => boolean;
+  /** Replace the relation in an untouched generated row, preserving its lane.
+   * Compatible relation family only; no authored prefix is rewritten.
+   * @category Array
+   */
+  replaceAlignedPrefix: (model: Model, relation: string) => boolean;
+  /** Move an untouched generated prefix along an existing declared logical/relation path.
+   * Root uses the actual first-cell start; ambiguous/authored paths abstain.
+   * @category Array
+   */
+  moveAlignedContinuation: (
+    model: Model,
+    direction: 'deeper' | 'parent'
+  ) => boolean;
+  /** Keep an empty generated continuation as a centered root row.
+   * @category Array
+   */
+  centerAlignedContinuation: (model: Model) => boolean;
+  /** Set up to 4096 UTF-16 code units of literal single-line text in an existing alignedat comment group.
+   * Requires a collapsed caret and an empty/text-only final pair; adds no columns.
+   * Empty text clears this row's comment, preserving the authored pair.
+   * @category Array
+   */
+  setRowComment: (model: Model, text: string) => boolean;
+  /** Enter/create the dedicated final literal text pair after the last math axis. @category Array */
+  enterRowComment: (model: Model) => boolean;
+  /** Switch between the current mathematical row and its comment. @category Array */
+  toggleRowComment: (model: Model) => boolean;
+  /** Toggle a block separator after the current row or column of an array. @category Array */
+  toggleArraySeparator: (model: Model, direction: 'row' | 'column') => boolean;
+  /** Join the next compatible row at the current mathematical end. @category Array */
+  deleteAlignedBoundary: (model: Model) => boolean;
+  /** Select the whole current row, including its comment. @category Selection */
+  selectRow: (model: Model) => boolean;
+  /** Group selected complete equations in a native cases environment. @category Array */
+  convertToCases: (model: Model) => boolean;
+  /** Move to the first mathematical cell, or field start. @category Selection */
+  moveToRowStart: (model: Model) => boolean;
+  /** Move to the last mathematical atom, or field end. @category Selection */
+  moveToRowEnd: (model: Model) => boolean;
+  /** Extend to the start of the current row. @category Selection */
+  extendToRowStart: (model: Model) => boolean;
+  /** Extend to the end of the current row. @category Selection */
+  extendToRowEnd: (model: Model) => boolean;
+  /** Return from the text pair to the last mathematical axis, retaining text. @category Array */
+  leaveRowComment: (model: Model) => boolean;
+  /** Remove a genuinely empty comment and return to the math content end. @category Array */
+  removeEmptyRowComment: (model: Model) => boolean;
+  /** Keep the whole comment on its row and continue the last declared math axis. @category Array */
+  continueRowComment: (model: Model) => boolean;
   /**
    * @category Array
    */
@@ -198,6 +275,9 @@ export interface Commands {
    */
   removeColumn: (model: Model) => boolean;
   /**
+   * Change the environment and its delimiters without folding cells or
+   * dropping separators. Returns false for incompatible targets, including
+   * alignedat, which requires explicitly declared column pairs.
    * @category Array
    */
   setEnvironment: (model: Model, environment: TabularEnvironment) => boolean;

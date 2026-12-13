@@ -1,6 +1,8 @@
+import { isWithinUnlockedPrompt } from './prompt-utils';
 import { isBrowser } from '../ui/utils/capabilities';
 
 import { Atom } from '../core/atom';
+import { ArrayAtom } from '../atoms/array';
 import { SubsupAtom } from '../atoms/subsup';
 import { register } from '../editor/commands';
 
@@ -382,6 +384,41 @@ function leap(model: _Model, dir: 'forward' | 'backward'): boolean {
   return true;
 }
 
+/** Read-only probe of the same native placeholder/prompt/empty-branch search.
+ * A caller may exclude its own outer-layout sentinels, never inner targets.
+ */
+export function hasNativeTabTarget(
+  model: _Model,
+  dir: 'forward' | 'backward',
+  eligible: (atom: Atom) => boolean = () => true
+): boolean {
+  const prompt = model.at(model.anchor).parentPrompt;
+  const origin = prompt
+    ? dir === 'forward'
+      ? model.offsetOf(prompt) + 1
+      : model.offsetOf(prompt.leftSibling)
+    : Math.max(model.position + (dir === 'forward' ? 1 : -1), 0);
+  const target = leapTarget(model, origin, dir, eligible);
+  // Native leap uses a wrapped result to leave the field, not to select that
+  // target. Host fallback follows the explicitly chosen outer editing scope.
+  if (target) {
+    const offset = model.offsetOf(target);
+    if (dir === 'forward' ? offset >= origin : offset <= origin) return true;
+  }
+  // Existing mathematical sibling groups also precede outer axis navigation.
+  // Owned comment text-mode navigation has its own explicit policy.
+  return (
+    model.mode === 'math' &&
+    !!findSibling(
+      model,
+      model.at(model.position),
+      (atom) =>
+        eligible(atom) && (atom.type === 'leftright' || atom.type === 'text'),
+      dir
+    )
+  );
+}
+
 // Candidate leap targets are atoms of type 'placeholder' or
 // 'prompt' or empty children list (except for the root:
 // if the root is empty, it is not a valid leap target)
@@ -389,16 +426,21 @@ function leap(model: _Model, dir: 'forward' | 'backward'): boolean {
 function leapTarget(
   model: _Model,
   origin = 0,
-  dir: 'forward' | 'backward' = 'forward'
+  dir: 'forward' | 'backward' = 'forward',
+  eligible: (atom: Atom) => boolean = () => true
 ): Atom | undefined {
   return model.findAtom(
     (atom) =>
-      atom.type === 'placeholder' ||
-      atom.type === 'prompt' ||
-      (!model.mathfield.readOnly &&
-        atom.treeDepth > 2 &&
-        atom.isFirstSibling &&
-        atom.isLastSibling),
+      eligible(atom) &&
+      (!model.mathfield.readOnly || isWithinUnlockedPrompt(atom)) &&
+      (atom.type === 'placeholder' ||
+        atom.type === 'prompt' ||
+        (!model.mathfield.readOnly &&
+          atom.treeDepth > 2 &&
+          ((atom.isFirstSibling && atom.isLastSibling) ||
+            (atom.type === 'text' &&
+              atom.mode === 'text' &&
+              atom.value === '')))),
     origin,
     dir
   );
@@ -510,7 +552,7 @@ register(
       //
       const atom = model.at(model.position);
       const mode = atom.mode;
-      if (mode === 'text') {
+      if (mode === 'text' && !(atom.type === 'text' && atom.value === '')) {
         if (model.selectionIsCollapsed) {
           // 2.1/ Select entire zone
           let first = atom;
@@ -519,7 +561,7 @@ register(
           while (last.rightSibling?.mode === 'text') last = last.rightSibling;
           if (first && last) return select(model, [first, last]);
         }
-        if (atom.rightSibling.mode === 'text') {
+        if (atom.rightSibling?.mode === 'text') {
           let next = atom;
           while (next?.mode === 'text') next = next.rightSibling;
           // Leap to after text zone
@@ -571,11 +613,8 @@ register(
         // If found a text atom, select the entire zone
         if (sibling.mode === 'text') {
           let last = sibling;
-          while (last?.mode === 'text') last = last.rightSibling;
-          return select(model, [
-            sibling.leftSibling ?? sibling,
-            last.leftSibling ?? last,
-          ]);
+          while (last.rightSibling?.mode === 'text') last = last.rightSibling;
+          return select(model, [sibling.leftSibling ?? sibling, last]);
         }
         return select(model, sibling);
       }
@@ -620,7 +659,7 @@ register(
 
       let atom = model.at(model.position);
       const mode = atom.mode;
-      if (mode === 'text') {
+      if (mode === 'text' && !(atom.type === 'text' && atom.value === '')) {
         if (model.selectionIsCollapsed) {
           // 2.1/ Select entire zone
           let first = atom;
@@ -707,12 +746,20 @@ register(
       return false;
     },
     moveToMathfieldStart: (model: _Model): boolean => {
-      if (model.selectionIsCollapsed && model.position === 0) {
+      const body = model.root.body;
+      const start =
+        model.mathfield.options.experimentalRowContinuation &&
+        body?.length === 2 &&
+        body[1] instanceof ArrayAtom
+          ? body[1].missingFirstOperand
+          : undefined;
+      const position = start ? model.offsetOf(start) : 0;
+      if (model.selectionIsCollapsed && model.position === position) {
         model.announce('plonk');
         return false;
       }
 
-      model.position = 0;
+      model.position = position;
       model.mathfield.stopCoalescingUndo();
       return true;
     },
