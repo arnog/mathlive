@@ -212,6 +212,7 @@ export interface MathfieldElementAttributes {
    *
    */
   'smart-mode': string;
+  'experimental-row-continuation': string;
   /**
    * When `on`, when a digit is entered in an empty superscript, the cursor
    * leaps automatically out of the superscript. This makes entry of common
@@ -455,6 +456,7 @@ const DEPRECATED_OPTIONS = {
  * | `read-only` | `mf.readOnly` |
  * | `remove-extraneous-parentheses` | `mf.removeExtraneousParentheses` |
  * | `smart-fence` | `mf.smartFence` |
+ * | `experimental-row-continuation` | `mf.experimentalRowContinuation` |
  * | `smart-mode` | `mf.smartMode` |
  * | `smart-superscript` | `mf.smartSuperscript` |
  * | `inline-shortcut-timeout` | `mf.inlineShortcutTimeout` |
@@ -534,6 +536,7 @@ export class MathfieldElement extends HTMLElement implements Mathfield {
       'remove-extraneous-parentheses': 'on/off',
       'smart-fence': 'on/off',
       'smart-mode': 'on/off',
+      'experimental-row-continuation': 'on/off',
       'smart-superscript': 'on/off',
       'inline-shortcut-timeout': 'string',
       'script-depth': 'string',
@@ -1066,8 +1069,7 @@ export class MathfieldElement extends HTMLElement implements Mathfield {
    * @category Localization
    */
   static get fractionNavigationOrder():
-    | 'numerator-denominator'
-    | 'denominator-numerator' {
+    'numerator-denominator' | 'denominator-numerator' {
     return _MathEnvironment.fractionNavigationOrder;
   }
   static set fractionNavigationOrder(
@@ -1555,7 +1557,11 @@ export class MathfieldElement extends HTMLElement implements Mathfield {
     Object.keys(MathfieldElement.optionsAttributes).forEach((x) => {
       // Handle special case: 'placeholder' attribute maps to 'contentPlaceholder' option
       const prop = x === 'placeholder' ? 'contentPlaceholder' : toCamelCase(x);
-      if (MathfieldElement.optionsAttributes[x] === 'on/off') {
+      if (x === 'experimental-row-continuation') {
+        const value = options.experimentalRowContinuation;
+        if (value === 'auto' || value === undefined) this.removeAttribute(x);
+        else this.setAttribute(x, value === true ? 'on' : 'off');
+      } else if (MathfieldElement.optionsAttributes[x] === 'on/off') {
         if (defaultOptions[prop] !== options[prop])
           this.setAttribute(x, options[prop] ? 'on' : 'off');
         else this.removeAttribute(x);
@@ -2170,6 +2176,13 @@ export class MathfieldElement extends HTMLElement implements Mathfield {
     if (oldValue === newValue) return;
     const hasValue: boolean = newValue !== null;
     switch (name) {
+      case 'experimental-row-continuation':
+        if (this._mathfield) {
+          const value = rowContinuationAttribute(newValue);
+          if (value !== this.experimentalRowContinuation)
+            this.experimentalRowContinuation = value;
+        }
+        break;
       case 'contenteditable':
         requestUpdate(this._mathfield);
         break;
@@ -2493,6 +2506,18 @@ mf.macros = {
   }
   set smartMode(value: boolean) {
     this._setOptions({ smartMode: value });
+  }
+
+  /** Continue equations and multiline rows automatically. Set true to
+   * include standalone expressions or false to disable contextual row keys.
+   * @defaultValue 'auto'
+   * @category Customization
+   */
+  get experimentalRowContinuation(): boolean | 'auto' {
+    return this._getOption('experimentalRowContinuation');
+  }
+  set experimentalRowContinuation(value: boolean | 'auto') {
+    this._setOptions({ experimentalRowContinuation: value });
   }
 
   /**
@@ -2945,6 +2970,11 @@ function toCamelCase(s: string): string {
 //         .join('-');
 // }
 
+function rowContinuationAttribute(value: unknown): boolean | 'auto' {
+  if (value === null || value === 'auto') return 'auto';
+  return value === 'on' || value === 'true';
+}
+
 function getOptionsFromAttributes(
   mfe: MathfieldElement
 ): Partial<MathfieldOptions> {
@@ -2954,7 +2984,9 @@ function getOptionsFromAttributes(
     if (mfe.hasAttribute(x)) {
       let value = mfe.getAttribute(x);
 
-      if (x === 'placeholder') result.contentPlaceholder = value ?? '';
+      if (x === 'experimental-row-continuation')
+        result.experimentalRowContinuation = rowContinuationAttribute(value);
+      else if (x === 'placeholder') result.contentPlaceholder = value ?? '';
       else if (attribs[x] === 'boolean') result[toCamelCase(x)] = true;
       else if (attribs[x] === 'on/off') {
         value = value?.toLowerCase() ?? '';

@@ -1,5 +1,5 @@
 import type { AtomJson } from 'core/types';
-import type { ParseMode, Selection } from 'public/core-types';
+import type { Offset, ParseMode, Selection } from 'public/core-types';
 
 export type AnnounceVerb =
   | 'plonk'
@@ -16,6 +16,7 @@ export type AnnounceVerb =
   | 'delete: superscript';
 
 export type ModelState = {
+  operationReturn?: Offset;
   content: AtomJson;
   selection: Selection;
   mode: ParseMode;

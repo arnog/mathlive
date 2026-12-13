@@ -56,8 +56,12 @@ export class UndoManager {
    * changes
    */
   stopCoalescing(selection?: Selection): void {
-    if (selection && this.index >= 0)
-      this.stack[this.index].selection = selection;
+    if (selection && this.index >= 0) {
+      const current = this.stack[this.index];
+      current.selection = selection;
+      if (this.model.operationReturn || current.operationReturn !== undefined)
+        current.operationReturn = this.model.operationReturnOffset;
+    }
     this.lastOp = '';
   }
 
@@ -90,6 +94,50 @@ export class UndoManager {
     if (!this.canUndo()) return;
     this.stack.splice(this.index, this.stack.length - this.index);
     this.index -= 1;
+  }
+
+  /** Commit one structural edit using this native history. Restore both the
+   * current model and the redo branch if the edit or its snapshot throws.
+   * Selection observers run only after the complete edit has been recorded.
+   */
+  runStructuralTransaction(edit: () => void, snapshot: () => void): void {
+    const before = structuredClone(this.model.getState());
+    const stack = this.stack.map((state) => ({
+      ...state,
+      selection: structuredClone(state.selection),
+    }));
+    const index = this.index;
+    const lastOp = this.lastOp;
+    const silence = this.model.silenceNotifications;
+    let committed = false;
+    try {
+      // Native deletion may have coalesced without recording its final state.
+      // A structural command must undo to the actual input, not an older typed row.
+      const current = this.stack[this.index];
+      if (
+        !current ||
+        current.mode !== before.mode ||
+        JSON.stringify(current.content) !== JSON.stringify(before.content)
+      )
+        this.snapshot();
+      this.stopCoalescing(this.model.selection);
+      this.model.deferNotifications({ selection: true }, () => {
+        edit();
+        snapshot();
+        committed = true;
+      });
+    } catch (error) {
+      // A post-commit observer may itself edit the field. Do not overwrite it.
+      if (!committed) {
+        this.stack = stack;
+        this.index = index;
+        this.lastOp = lastOp;
+        this.model.setState(before, { silenceNotifications: true });
+      }
+      throw error;
+    } finally {
+      this.model.silenceNotifications = silence;
+    }
   }
 
   /**

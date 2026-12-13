@@ -66,6 +66,19 @@ export function update(
 
         break;
 
+      case 'experimentalRowContinuation': {
+        const value = updates.experimentalRowContinuation;
+        if (typeof value === 'boolean' || value === 'auto')
+          result.experimentalRowContinuation = value;
+        else {
+          console.error(
+            'MathLive {{SDK_VERSION}}: valid values for experimentalRowContinuation are true, false or "auto"'
+          );
+          result.experimentalRowContinuation = false;
+        }
+        break;
+      }
+
       case 'defaultMode':
         if (
           !['text', 'math', 'inline-math'].includes(
@@ -140,6 +153,7 @@ export function getDefault(): Required<_MathfieldOptions> {
     maxMatrixCols: 10,
 
     smartMode: false,
+    experimentalRowContinuation: 'auto',
     smartFence: true,
     smartSuperscript: true,
     scriptDepth: [Infinity, Infinity],
