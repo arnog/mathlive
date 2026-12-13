@@ -1051,9 +1051,10 @@ export class Atom<T extends (Argument | null)[] = (Argument | null)[]> {
    */
   createBox(
     context: Context,
-    options?: { classes?: string; boxType?: BoxType }
+    options?: { classes?: string; boxType?: BoxType; value?: string }
   ): Box {
-    const value = this.value ?? this.body;
+    // Render-only glyphs must not mutate the native atom or its history JSON.
+    const value = options?.value ?? this.value ?? this.body;
 
     // Get the right BoxType for this atom type
     const type = options?.boxType ?? boxType(this.type);
