@@ -7,11 +7,30 @@ import { osPlatform } from '../ui/utils/capabilities';
 import { ArrayAtom } from '../atoms/array';
 import { getMacros } from '../latex-commands/definitions-utils';
 import { PromptAtom } from '../atoms/prompt';
+import type { OverunderAtom } from '../atoms/overunder';
 
 declare global {
   interface Window {
     sre: any;
   }
+}
+
+type SpeechSettings = Pick<
+  typeof globalThis.MathfieldElement,
+  | 'textToSpeechMarkup'
+  | 'textToSpeechRules'
+  | 'textToSpeechRulesOptions'
+  | 'speechEngineRate'
+>;
+const defaultSpeechSettings: SpeechSettings = {
+  textToSpeechMarkup: '',
+  textToSpeechRules: 'mathlive',
+  textToSpeechRulesOptions: {},
+  speechEngineRate: '100%',
+};
+// Pure server-side conversion does not install a browser custom-element class.
+function speechSettings(): SpeechSettings {
+  return globalThis.MathfieldElement ?? defaultSpeechSettings;
 }
 
 // Markup
@@ -142,6 +161,9 @@ const PRONUNCIATION: Record<string, string> = {
 
 const ENVIRONMENTS_NAMES = {
   'array': 'array',
+  'aligned': 'aligned array',
+  'alignedat': 'aligned array',
+  'cases': 'cases',
   'matrix': 'matrix',
   'pmatrix': 'parenthesis matrix',
   'bmatrix': 'square brackets matrix',
@@ -154,7 +176,7 @@ const ENVIRONMENTS_NAMES = {
 
 function getSpokenName(latex: string): string {
   let result = '';
-  if (latex.startsWith('\\')) result = ' ' + latex.slice(1) + ' ';
+  if (latex.startsWith('\\')) result = ' ' + speechText(latex.slice(1)) + ' ';
 
   return result;
 }
@@ -199,7 +221,7 @@ function atomsAsPotentialText(
   if (!atoms) return undefined;
   if (atoms.some((x) => x.type !== 'first' && x.value === undefined))
     return undefined;
-  return atoms.map((atom) => atom.value).join('');
+  return speechText(atoms.map((atom) => atom.value).join(''));
 }
 
 function emph(s: string) {
@@ -228,7 +250,7 @@ function atomsToSpeakableFragment(
       result += emph(atomToSpeakableFragment(mode, atom[i + 1]));
       i += 2;
     } else if (atom[i].mode === 'text') {
-      if (isInTextRun) result += atom[i].value ?? ' ';
+      if (isInTextRun) result += speechText(atom[i].value ?? ' ');
       else {
         isInTextRun = true;
         result += atomToSpeakableFragment('text', atom[i]);
@@ -251,13 +273,12 @@ function atomsToSpeakableFragment(
 }
 
 /**
- * Text from the LaTeX input that is inserted in the speakable output. When
- * the output is SSML (an XML format), the XML special characters are escaped
- * so that the text cannot add elements to the SSML document.
+ * Literal data is escaped in the generated fragment for every output mode.
+ * Plain output removes generated tags and then decodes these escapes once,
+ * preserving literal text that happens to resemble SSML.
  */
 function speechText(value: string | undefined): string {
   if (!value) return '';
-  if (!globalThis.MathfieldElement.textToSpeechMarkup) return value;
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -269,17 +290,17 @@ function atomToSpeakableFragment(
   atom: undefined | Atom | readonly Atom[]
 ): string {
   function letter(c: string): string {
-    if (!globalThis.MathfieldElement.textToSpeechMarkup) {
+    if (!speechSettings().textToSpeechMarkup) {
       if (/[a-z]/.test(c)) return " '" + c.toUpperCase() + "'";
       if (/[A-Z]/.test(c)) return " 'capital " + c.toUpperCase() + "'";
-      return c;
+      return speechText(c);
     }
 
     if (/[a-z]/.test(c))
       return ` <say-as interpret-as="character">${c}</say-as>`;
     if (/[A-Z]/.test(c))
       return `capital <say-as interpret-as="character">${c.toLowerCase()}</say-as>`;
-    return c;
+    return speechText(c);
   }
 
   if (!atom) return '';
@@ -288,7 +309,7 @@ function atomToSpeakableFragment(
 
   let result = '';
 
-  if (atom.id && mode === 'math')
+  if (atom.id && mode === 'math' && speechSettings().textToSpeechMarkup)
     result += '<mark name="' + atom.id.toString() + '"/>';
 
   if (atom.mode === 'text') return result + speechText(atom.value);
@@ -368,28 +389,35 @@ function atomToSpeakableFragment(
         ' <break time="300ms"/> ' +
         input +
         '. <break time="700ms"/>' +
-        ((atom as PromptAtom).correctness ?? '') +
+        speechText((atom as PromptAtom).correctness ?? '') +
         ' . <break time="700ms"/> ';
       break;
     case 'array':
       const array = (atom as ArrayAtom).rows;
       const environment = (atom as ArrayAtom).environmentName;
 
-      if (Object.keys(ENVIRONMENTS_NAMES).includes(environment)) {
-        result += ` begin ${ENVIRONMENTS_NAMES[environment]} `;
-        for (let i = 0; i < array.length; i++) {
-          if (i > 0) result += ',';
-          result += ` row ${i + 1} `;
-          for (let j = 0; j < array[i].length; j++) {
-            if (j > 0) result += ',';
-            result += ` column ${j + 1}: `;
-            result += atomToSpeakableFragment('math', array[i][j]);
-          }
+      // Unknown layout names remain generic arrays; narrate their actual tree
+      // without claiming a semantic classification or inferring new axes.
+      const name = Object.prototype.hasOwnProperty.call(
+        ENVIRONMENTS_NAMES,
+        environment
+      )
+        ? ENVIRONMENTS_NAMES[environment]
+        : 'array';
+      result += ` begin ${name} `;
+      for (let i = 0; i < array.length; i++) {
+        if (i > 0) result += ',';
+        result += ` row ${i + 1} `;
+        for (let j = 0; j < array[i].length; j++) {
+          if (j > 0) result += ',';
+          result += ` column ${j + 1}: `;
+          const cell = array[i][j];
+          result += cell?.some((a) => a.type !== 'first')
+            ? atomToSpeakableFragment('math', cell)
+            : 'blank';
         }
-        result += ` end ${ENVIRONMENTS_NAMES[environment]} `;
       }
-
-      // @todo add support for other array environments
+      result += ` end ${name} `;
       break;
     case 'group':
       if (command === '\\ne') result += ' not equal ';
@@ -503,9 +531,35 @@ function atomToSpeakableFragment(
     case 'rule':
       // @todo
       break;
-    case 'overunder':
-      // @todo
+    case 'overunder': {
+      const decoration = atom as OverunderAtom;
+      const name =
+        decoration.svgBelow === 'underbrace'
+          ? 'under brace'
+          : decoration.svgAbove === 'overbrace'
+            ? 'over brace'
+            : undefined;
+      if (name) {
+        result +=
+          ` begin ${name} ` +
+          atomToSpeakableFragment('math', atom.body) +
+          ` end ${name} `;
+        if (atom.subsupPlacement === 'over-under') {
+          if (!atom.hasEmptyBranch('subscript')) {
+            result +=
+              ' lower label ' + atomToSpeakableFragment('math', atom.subscript);
+          }
+          if (!atom.hasEmptyBranch('superscript')) {
+            result +=
+              ' upper label ' +
+              atomToSpeakableFragment('math', atom.superscript);
+          }
+          supsubHandled = true;
+        }
+      }
+      // Other extensible constructs retain their existing partial coverage.
       break;
+    }
     case 'overlap':
       // @todo
       break;
@@ -515,7 +569,7 @@ function atomToSpeakableFragment(
       const macroName = command.replace(/^\\/g, '');
       const macro = getMacros()[macroName];
       if (macro?.expand) result += atomToSpeakableFragment('math', atom.body);
-      else result += `${macroName} `;
+      else result += speechText(macroName) + ' ';
 
       break;
     case 'placeholder':
@@ -652,19 +706,19 @@ function atomToSpeakableFragment(
           trimLatex === '\\operatorname' ||
           trimLatex === '\\operatorname*'
         )
-          result += atomsAsText(atom.body) + ' ';
+          result += speechText(atomsAsText(atom.body)) + ' ';
         else if (typeof atom.value === 'string') {
           const value =
             PRONUNCIATION[atom.value] ??
             (atom.command ? PRONUNCIATION[atom.command] : undefined);
-          result += value ? value : ' ' + atom.value;
+          result += value ? value : ' ' + speechText(atom.value);
         } else if (atom.command) {
           if (atom.command === '\\mathop')
             result += atomToSpeakableFragment('math', atom.body);
           else {
             result += atom.command.startsWith('\\')
-              ? ' ' + atom.command.slice(1)
-              : ' ' + atom.command;
+              ? ' ' + speechText(atom.command.slice(1))
+              : ' ' + speechText(atom.command);
           }
         }
       }
@@ -686,13 +740,12 @@ function atomToSpeakableFragment(
   if (!supsubHandled && !atom.hasEmptyBranch('superscript')) {
     let sup = atomToSpeakableFragment(mode, atom.superscript);
     sup = sup.trim();
-    const sup2 = globalThis.MathfieldElement.textToSpeechMarkup
-      ? speechMarkupToText(sup)
-      : sup;
+    const sup2 = speechMarkupToText(sup).trim();
     if (isAtomic(atom.superscript)) {
       if (mode === 'math') {
         const id = atomicID(atom.superscript);
-        if (id) result += '<mark name="' + id + '"/>';
+        if (id && speechSettings().textToSpeechMarkup)
+          result += '<mark name="' + id + '"/>';
       }
 
       if (sup2 === '\u2032') result += ' prime ';
@@ -731,8 +784,12 @@ function atomToSpeakableFragment(
  * @param  atoms The atoms to represent as speakable text.
  */
 export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
-  const mfe = globalThis.MathfieldElement;
-  if (mfe.textToSpeechRules === 'sre' && ('sre' in window || 'SRE' in window)) {
+  const mfe = speechSettings();
+  if (
+    mfe.textToSpeechRules === 'sre' &&
+    typeof window !== 'undefined' &&
+    ('sre' in window || 'SRE' in window)
+  ) {
     const mathML = toMathML(atoms);
     if (mathML) {
       if (mfe.textToSpeechMarkup) {
@@ -805,7 +862,15 @@ export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
     // If no markup was requested, or 'mac' markup, but we're not on a mac,
     // remove any that we may have
     // Strip out the SSML markup
-    if (mfe.textToSpeechMarkup) result = speechMarkupToText(result);
+    result = speechMarkupToText(result, !mfe.textToSpeechMarkup);
+    if (!mfe.textToSpeechMarkup) {
+      // Decode only the literal-text escapes after removing generated tags.
+      // Decode ampersands last so authored entity-looking text stays literal.
+      result = result
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+    }
     result = result.replace(/\s{2,}/g, ' ');
   }
 
@@ -816,13 +881,15 @@ export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
  * is XML-escaped before it reaches this function, so only generated tags are
  * recognized as markup.
  */
-function speechMarkupToText(value: string): string {
+function speechMarkupToText(value: string, separate = false): string {
   let result = '';
   let inTag = false;
   for (const char of value) {
     if (char === '<') inTag = true;
-    else if (char === '>') inTag = false;
-    else if (!inTag) result += char;
+    else if (char === '>') {
+      inTag = false;
+      if (separate) result += ' ';
+    } else if (!inTag) result += char;
   }
   return result;
 }
