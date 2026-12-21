@@ -110,14 +110,13 @@ export class AccentAtom extends Atom {
     // 5. Combine the base and the accent
     //
 
-    // Center the accent over the base character, accounting for width differences
-    // and applying the skew correction for italic fonts.
-    // The formula is: (baseWidth - accentWidth) / 2 to center, then add base.left
-    // for any existing margin, then add 2*skew for italic correction.
+    // Only character accents need centering. SVG accents have no intrinsic
+    // box width and already stretch to the full width of the base.
+    const centerOffset =
+      this.svgAccent ? 0 : (base.width - accentBox!.width) / 2;
     // We use 2*skew because the accent is centered, so adding to marginLeft
     // effectively shifts the accent to the right by half that amount.
-    const accentMargin =
-      (base.width - accentBox!.width) / 2 + base.left + 2 * skew;
+    const accentMargin = centerOffset + base.left + 2 * skew;
 
     accentBox = new VBox({
       shift: 0,
