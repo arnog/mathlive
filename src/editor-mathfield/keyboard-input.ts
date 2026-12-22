@@ -1168,7 +1168,14 @@ function insertSmartFence(model: _Model, key: string, style?: Style): boolean {
     //
     // 2.6 Inserting an open delim, with no body
     //
-    if (!(parent instanceof LeftRightAtom && parent.leftDelim === '|')) {
+    // A `|` at the end of a branch inside an open `|` fence closes it
+    const closesBar =
+      fence === '|' &&
+      findOpenFenceAbove(atom, fence)?.leftright.leftDelim === '|';
+    if (
+      !closesBar &&
+      !(parent instanceof LeftRightAtom && parent.leftDelim === '|')
+    ) {
       // Are we inserting a repeating decimal indicator, i.e. `1.23(456)`
       // If so, we don't want a left-right, so that the spacing is correct
       // when using a comma as a decimal separator, i.e. `1,23(456)`
@@ -1355,17 +1362,16 @@ function insertSmartFence(model: _Model, key: string, style?: Style): boolean {
       return true;
     }
 
-    // Is our grand-parent a 'leftright'?
+    // Are we at the end of a branch (numerator, denominator, radicand,
+    // superscript...) inside an open 'leftright'?
     // If `\left(\frac{1}{x|}\right?` with the cursor at `|`
-    // go up to the 'leftright' and apply it there instead
-    const grandparent = parent!.parent;
-    if (
-      grandparent instanceof LeftRightAtom &&
-      (grandparent.rightDelim === '?' || grandparent.rightDelim === '.') &&
-      model.at(model.position).isLastSibling
-    ) {
-      model.position = model.offsetOf(grandparent);
-      return insertSmartFence(model, fence, style);
+    // go up past the enclosing atoms (as many levels as needed) and apply
+    // the fence at the 'leftright' level instead
+    const outer = findOpenFenceAbove(atom, fence);
+    if (outer) {
+      // Put the cursor after the atom that holds the branch
+      model.position = model.offsetOf(outer.child);
+      return insertSmartFence(model, key, style);
     }
 
     // Meh... We couldn't find a matching open fence. Just insert the
@@ -1374,6 +1380,34 @@ function insertSmartFence(model: _Model, key: string, style?: Style): boolean {
   }
 
   return false;
+}
+
+/**
+ * If `atom` is the last one of a branch nested in atoms that are themselves
+ * the last of their branch, up to a `leftright` that is still open on the
+ * right and that `fence` can close, return that `leftright` and its child
+ * that contains `atom`. Nothing if `atom` is a direct child of the
+ * `leftright`.
+ */
+function findOpenFenceAbove(
+  atom: Atom,
+  fence: string
+): { child: Atom; leftright: LeftRightAtom } | undefined {
+  let child = atom;
+  while (child.isLastSibling && child.parent) {
+    const enclosing = child.parent;
+    if (enclosing instanceof LeftRightAtom) {
+      if (
+        child !== atom &&
+        (enclosing.rightDelim === '?' || enclosing.rightDelim === '.') &&
+        isValidClose(enclosing.leftDelim, fence)
+      )
+        return { child, leftright: enclosing };
+      return undefined;
+    }
+    child = enclosing;
+  }
+  return undefined;
 }
 
 function isValidClose(open: string | undefined, close: string): boolean {

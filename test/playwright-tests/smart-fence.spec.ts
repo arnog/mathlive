@@ -267,3 +267,86 @@ test('right parenthesis before left - caret position', async ({ page }) => {
   // The position index for '1+2*\left(|3+4\right)' where | is cursor
   expect(position).toBe(5);
 });
+
+// #3178: closing a fence from inside a fraction, root, superscript... must
+// give the same result as leaving that structure first, with no stray fence.
+const FENCES = [
+  { open: '(', close: ')', l: '\\left(', r: '\\right)' },
+  { open: '[', close: ']', l: '\\left\\lbrack', r: '\\right\\rbrack' },
+  { open: '{', close: '}', l: '\\left\\lbrace', r: '\\right\\rbrace' },
+  { open: '|', close: '|', l: '\\left|', r: '\\right|' },
+];
+
+const INSIDE = [
+  {
+    name: 'denominator',
+    keys: ['2', '/', '3'],
+    leave: 1,
+    body: String.raw`\frac23`,
+  },
+  {
+    name: 'numerator',
+    keys: ['/', '2'],
+    leave: 0,
+    body: String.raw`\frac{2}{\placeholder{}}`,
+  },
+  {
+    name: 'sqrt',
+    keys: ['s', 'q', 'r', 't', '2'],
+    leave: 1,
+    body: String.raw`\sqrt2`,
+  },
+  { name: 'superscript', keys: ['x', '^', 'y'], leave: 1, body: 'x^{y}' },
+  {
+    name: 'nested fractions',
+    keys: ['2', '/', '3', '/', '4'],
+    leave: 2,
+    body: String.raw`\frac{2}{\frac34}`,
+  },
+  {
+    name: 'a fraction with its own fence',
+    keys: ['2', '/', '(', '3'],
+    leave: 1,
+    // the inner fence is closed first, then the outer one
+    inner: [')'],
+    body: String.raw`\frac{2}{\left(3\right)}`,
+  },
+];
+
+const press = async (page, keys: string[]) => {
+  const mf = page.locator('#mf-1');
+  for (const k of keys) {
+    if (k === '|') await mf.press('Shift+Backslash');
+    else if (k.length === 1) await mf.pressSequentially(k, { delay: 20 });
+    else await mf.press(k);
+  }
+  return await mf.evaluate((mfe: MathfieldElement) => mfe.value);
+};
+
+for (const { open, close, l, r } of FENCES) {
+  for (const { name, keys, leave, inner = [], body } of INSIDE) {
+    test(`typing ${close} in ${name} closes ${open}`, async ({ page }) => {
+      await page.goto('/dist/playwright-test-page/');
+      const sep = open === '|' ? '' : '1,';
+      const expected = `${l}${sep}${body}${r}`;
+      const typed = [open, ...(sep ? ['1', ','] : []), ...keys, ...inner];
+
+      expect(await press(page, [...typed, close])).toBe(expected);
+
+      // same as leaving the structure first
+      if (leave) {
+        await page.reload();
+        const out = Array<string>(leave).fill('ArrowRight');
+        expect(await press(page, [...typed, ...out, close])).toBe(expected);
+      }
+    });
+  }
+}
+
+test('closing a fence in a denominator is one undo step', async ({ page }) => {
+  await page.goto('/dist/playwright-test-page/');
+  const before = await press(page, ['[', '1', ',', '2', '/', '3']);
+  const after = await press(page, [']']);
+  expect(after).toBe(String.raw`\left\lbrack1,\frac23\right\rbrack`);
+  expect(await press(page, ['Control+z'])).toBe(before);
+});
