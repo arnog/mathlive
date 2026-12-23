@@ -1,5 +1,6 @@
 import {
   convertLatexToMarkup,
+  convertLatexToMathMl,
   validateLatex,
 } from '../src/public/mathlive-ssr';
 import { parseLatex } from '../src/core/parser';
@@ -233,5 +234,39 @@ describe('GENFRAC (issue #3048)', () => {
     expect(convertLatexToMarkup('\\genfrac{}{}{}{}{a}{b}')).toBe(
       convertLatexToMarkup('\\frac{a}{b}')
     );
+  });
+});
+
+describe('MATHML OVER/UNDER', () => {
+  // `<munderover>` requires three children, `<mover>` and `<munder>` two, and
+  // none of them can be bare text. See #2925
+  test.each([
+    ['\\xrightarrow{a}', '<mover><mo>→</mo><mi>a</mi></mover>'],
+    ['\\xleftarrow{a}', '<mover><mo>←</mo><mi>a</mi></mover>'],
+    ['\\xrightarrow[v]{}', '<munder><mo>→</mo><mi>v</mi></munder>'],
+    [
+      '\\xrightarrow[v]{av}',
+      '<munderover><mo>→</mo><mi>v</mi><mrow><mi>a</mi><mo>&#8290;</mo><mi>v</mi></mrow></munderover>',
+    ],
+    ['\\xrightarrow{}', '<mo>→</mo>'],
+    ['\\overbrace{x}', '<mover><mi>x</mi><mo>⏞</mo></mover>'],
+    ['\\underbrace{x}', '<munder><mi>x</mi><mo>⏟</mo></munder>'],
+    [
+      '\\overrightarrow{AB}',
+      '<mover><mrow><mi>A</mi><mo>&#8290;</mo><mi>B</mi></mrow><mo>→</mo></mover>',
+    ],
+    ['\\stackrel{a}{x}', '<mover><mi>x</mi><mi>a</mi></mover>'],
+    [
+      '\\stackrel{a}{\\frac{x}{y}}',
+      '<mover><mfrac><mi>x</mi><mi>y</mi></mfrac><mi>a</mi></mover>',
+    ],
+    ['\\overset{a}{x}', '<mover><mi>x</mi><mi>a</mi></mover>'],
+    ['\\underset{a}{x}', '<munder><mi>x</mi><mi>a</mi></munder>'],
+    [
+      '\\overset{a}{\\underset{b}{x}}',
+      '<munderover><mi>x</mi><mi>b</mi><mi>a</mi></munderover>',
+    ],
+  ])('%#/ %p', (latex, expected) => {
+    expect(convertLatexToMathMl(latex).replace(/ >/g, '>')).toBe(expected);
   });
 });

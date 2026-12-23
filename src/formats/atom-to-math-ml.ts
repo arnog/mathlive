@@ -660,6 +660,10 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
     xLeftrightharpoons: '\u21CB', // None better available.
     longLeftrightharpoons: '\u21CB', // None better available.
   };
+  const svgToMo = (name: string | undefined): string | undefined =>
+    name && SVG_CODE_POINTS[name]
+      ? `<mo>${SVG_CODE_POINTS[name]}</mo>`
+      : undefined;
 
   const SPACING = {
     '\\!': -3 / 18,
@@ -921,39 +925,40 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
           overscript = atom.body[1].above;
           body = atom.body[1].body;
         }
-      }
+      } else body = atom.body;
+
+      // Ignore the branches that are present but empty (they only include a
+      // `first` atom), for example the optional argument of `\xrightarrow{a}`
+      if (overscript?.length === 1) overscript = undefined;
+      if (underscript?.length === 1) underscript = undefined;
 
       if (
         (overunderAtom.svgAbove || overscript) &&
         (overunderAtom.svgBelow || underscript)
       ) {
         result += `<munderover ${makeID(atom.id, options)}>`;
+        result += svgToMo(overunderAtom.svgBody) ?? toMathML(body, options);
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgBody!] ?? toMathML(body, options);
+          svgToMo(overunderAtom.svgBelow) ?? toMathML(underscript, options);
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgBelow!] ??
-          toMathML(underscript, options);
-        result +=
-          SVG_CODE_POINTS[overunderAtom.svgAbove!] ??
-          toMathML(overscript, options);
+          svgToMo(overunderAtom.svgAbove) ?? toMathML(overscript, options);
         result += '</munderover>';
       } else if (overunderAtom.svgAbove || overscript) {
         result +=
           `<mover ${makeID(atom.id, options)}>` +
-          (SVG_CODE_POINTS[overunderAtom.svgBody!] ?? toMathML(body, options));
+          (svgToMo(overunderAtom.svgBody) ?? toMathML(body, options));
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgAbove!] ??
-          toMathML(overscript, options);
+          svgToMo(overunderAtom.svgAbove) ?? toMathML(overscript, options);
         result += '</mover>';
       } else if (overunderAtom.svgBelow || underscript) {
         result +=
           `<munder ${makeID(atom.id, options)}>` +
-          (SVG_CODE_POINTS[overunderAtom.svgBody!] ?? toMathML(body, options));
+          (svgToMo(overunderAtom.svgBody) ?? toMathML(body, options));
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgBelow!] ??
-          toMathML(underscript, options);
+          svgToMo(overunderAtom.svgBelow) ?? toMathML(underscript, options);
         result += '</munder>';
-      }
+      } else
+        result += svgToMo(overunderAtom.svgBody) ?? toMathML(body, options);
 
       break;
 
