@@ -119,6 +119,7 @@ Or load MathLive from a CDN:
 
 - [React](https://cortexjs.io/mathfield/guides/react/)
 - [Svelte](https://cortexjs.io/mathfield/guides/svelte/)
+- [Solid](https://github.com/arnog/mathlive/blob/master/examples/solid/README.md)
 - [Interacting with a mathfield](https://cortexjs.io/mathfield/guides/interacting/)
 
 ## 📖 Documentation

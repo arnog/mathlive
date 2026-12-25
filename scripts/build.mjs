@@ -101,3 +101,12 @@ build({
   format: 'esm',
   minify: true,
 });
+
+build({
+  ...BUILD_OPTIONS,
+  entryPoints: ['./src/public/solid-mathlive.ts'],
+  outfile: './dist/solid-mathlive.mjs',
+  external: ['mathlive', 'solid-js'],
+  format: 'esm',
+  minify: true,
+});
