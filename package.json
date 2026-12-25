@@ -16,6 +16,10 @@
   "main": "./mathlive.min.js",
   "exports": {
     "./vue": "./vue-mathlive.mjs",
+    "./solid": {
+      "types": "./types/solid-mathlive.d.ts",
+      "import": "./solid-mathlive.mjs"
+    },
     "./fonts.css": "./mathlive-fonts.css",
     "./static.css": "./mathlive-static.css",
     ".": {
@@ -150,6 +154,8 @@
     "postcss": "^8.5.26",
     "postcss-cli": "^11.0.0",
     "prettier": "^3.8.4",
+    "solid-js": "^1.9.21",
+    "solid-js-2": "npm:solid-js@^2.0.6",
     "ts-jest": "^29.3.0",
     "typedoc": "^0.28.2",
     "typedoc-plugin-markdown": "^4.12.0",

@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### New Features
+
+- Added a [SolidJS](https://www.solidjs.com/) component, available with
+  `import { Mathfield } from 'mathlive/solid'`. It works with Solid 1.x and 2.x.
+
 ## 0.111.2 _2026-10-31_
 
 ### Security
