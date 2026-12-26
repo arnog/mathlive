@@ -79,13 +79,53 @@ defineFunction(
   }
 );
 
-defineFunction(['liminf', 'limsup'], '', {
+// These are operators, not macros: the subscript of a macro is displayed next
+// to it, not below it.
+defineFunction(['liminf', 'limsup', 'injlim', 'projlim'], '', {
   ifMode: 'math',
   createAtom: (options) =>
     new OperatorAtom(
-      { '\\liminf': 'lim inf', '\\limsup': 'lim sup' }[options.command!]!,
+      {
+        '\\liminf': 'lim inf',
+        '\\limsup': 'lim sup',
+        '\\injlim': 'inj lim',
+        '\\projlim': 'proj lim',
+      }[options.command!]!,
       { ...options, limits: 'over-under', variant: 'main' }
     ),
+});
+
+// From statmath.sty
+// https://ctan.math.illinois.edu/macros/latex/contrib/statmath/statmath.pdf
+defineFunction(['argmin', 'argmax', 'plim'], '', {
+  ifMode: 'math',
+  createAtom: (options) =>
+    new OperatorAtom(
+      { '\\argmin': 'arg min', '\\argmax': 'arg max', '\\plim': 'plim' }[
+        options.command!
+      ]!,
+      { ...options, limits: 'over-under', variant: 'main' }
+    ),
+  serialize: (atom, options) => {
+    // These commands are not available in standard LaTeX: expand them when
+    // expanding macros
+    const command = options.expandMacro
+      ? {
+          '\\argmin': '\\operatorname*{arg\\,min}',
+          '\\argmax': '\\operatorname*{arg\\,max}',
+          '\\plim': '\\operatorname*{plim}',
+        }[atom.command]!
+      : atom.command;
+    const limits =
+      atom.explicitSubsupPlacement && atom.subsupPlacement
+        ? {
+            'over-under': '\\limits',
+            'adjacent': '\\nolimits',
+            'auto': '\\displaylimits',
+          }[atom.subsupPlacement]
+        : '';
+    return joinLatex([command, limits, atom.supsubToLatex(options)]);
+  },
 });
 
 defineFunction(['lim', 'mod'], '', {
