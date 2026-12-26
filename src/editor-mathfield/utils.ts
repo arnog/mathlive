@@ -192,7 +192,8 @@ export function getRangeBoundingRect(mf: _Mathfield, range: Range): Rect {
   for (let i = start; i <= end; i++) {
     const bounds = getAtomBounds(mf, mf.model.at(i));
     if (bounds) {
-      if (!result) result = bounds;
+      // Copy the bounds: they may be cached, and are extended below
+      if (!result) result = { ...bounds };
       else {
         result.top = Math.min(result.top, bounds.top);
         result.bottom = Math.max(result.bottom, bounds.bottom);
