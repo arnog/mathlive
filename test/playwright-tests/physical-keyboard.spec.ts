@@ -995,6 +995,47 @@ test('arrow keys visit the subscript before the superscript (#2966)', async ({
   ).toBe(String.raw`x_{a1}^{b2}`);
 });
 
+test('backspace in the last limit of an operator, then on the operator (#2933)', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+  const mf = page.locator('#mf-1');
+
+  for (const [latex, position, expected] of [
+    [
+      String.raw`12\lim_{x}56`,
+      4,
+      [String.raw`12\lim_{}56`, String.raw`12\lim56`, '1256', '156'],
+    ],
+    [
+      String.raw`12\sum^{b}56`,
+      4,
+      [String.raw`12\sum^{}56`, String.raw`12\sum56`, '1256', '156'],
+    ],
+    [
+      String.raw`\frac{\int_{a}}{2}`,
+      3,
+      [String.raw`\frac{\int_{}}{2}`, String.raw`\frac{\int}{2}`],
+    ],
+  ] as [string, number, string[]][]) {
+    await mf.focus();
+    await mf.evaluate(
+      (mfe: MathfieldElement, [latex, position]) => {
+        mfe.value = latex as string;
+        mfe.position = position as number;
+      },
+      [latex, position]
+    );
+
+    for (const value of expected) {
+      await mf.press('Backspace');
+      expect(await mf.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+        value
+      );
+    }
+  }
+});
+
 // On the German Mac layout `^` is a dead key: the browser composes it with the
 // next key and commits "^2" as one piece of text. MathLive replays composed text
 // as keystrokes, so the `^` must not be caught by a keybinding on its way to

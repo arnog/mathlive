@@ -314,7 +314,11 @@ function onDelete(
       }
       // Branch was removed, navigate out. The subscript is before the
       // superscript in the navigation order.
-      if (branch === 'subscript' && direction === 'backward')
+      if (!atom.subscript && !atom.superscript) {
+        // There are no limits left: move after the operator, so that it is
+        // the next atom to be deleted
+        model.position = model.offsetOf(atom);
+      } else if (branch === 'subscript' && direction === 'backward')
         model.position = model.offsetOf(atom.firstChild) - 1;
       else if (branch === 'superscript' && direction === 'backward') {
         if (atom.subscript)
