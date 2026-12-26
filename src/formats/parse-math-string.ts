@@ -178,6 +178,16 @@ function parseMathExpression(
         options
       )}`;
     }
+  } else if (!match && rest === s) {
+    // Not something we recognize (`\{`, `\rightarrow`, `\left(`, an unpaired
+    // quote...): copy it as is and move on, so that we always make progress
+    const [token] = s.match(
+      /^(?:\\(?:left|right)(?![a-z])\s*)?(?:\\[a-z]+|\\?[^])/i
+    )!;
+    const separator = /[a-z]$/i.test(token) ? ' ' : '';
+    return (
+      token + separator + parseMathExpression(s.slice(token.length), options)
+    );
   } else {
     return s.startsWith('(')
       ? '\\left(' + match + '\\right)' + parseMathExpression(rest, options)
