@@ -4,6 +4,7 @@ import {
 } from '../src/public/mathlive-ssr';
 import { parseLatex } from '../src/core/parser';
 import { Atom } from '../src/core/atom-class';
+import { getDefaultContext } from '../src/core/context-utils';
 
 function markupAndError(formula: string): [string, string] {
   const markup = convertLatexToMarkup(formula, { defaultMode: 'math' });
@@ -137,6 +138,27 @@ describe('VARIANT SERIALIZATION (issue #2867)', () => {
     ['\\mathbb{N}_{abc}', '\\mathbb{N}_{abc}'],
   ])('%#/ %p serializes as %p', (input, expected) => {
     expect(serialize(input)).toBe(expected);
+  });
+});
+
+describe('OPERATOR WITH LIMITS SERIALIZATION (issue #2924)', () => {
+  function serialize(latex: string, expandMacro: boolean): string {
+    const atoms = parseLatex(latex, {
+      parseMode: 'math',
+      context: getDefaultContext(),
+    });
+    return Atom.serialize(atoms, { defaultMode: 'math', expandMacro });
+  }
+
+  test.each([
+    ['\\argmax_{t}Z', '\\operatorname*{arg\\,max}_{t}Z'],
+    ['\\argmin_{t}^{k}Z', '\\operatorname*{arg\\,min}_{t}^{k}Z'],
+    ['\\argmax\\nolimits_{t}Z', '\\operatorname*{arg\\,max}\\nolimits_{t}Z'],
+    ['\\plim_{n}X', '\\operatorname*{plim}_{n}X'],
+    ['\\limsup_{n}a', '\\limsup_{n}a'],
+  ])('%#/ %p expands as %p', (input, expanded) => {
+    expect(serialize(input, false)).toBe(input);
+    expect(serialize(input, true)).toBe(expanded);
   });
 });
 
