@@ -26,10 +26,9 @@ export class PlaceholderAtom extends Atom {
 
   render(context: Context): Box {
     let result: Box;
-    this.value = context.placeholderSymbol;
     if (typeof context.renderPlaceholder === 'function')
       result = context.renderPlaceholder(context) as Box;
-    else result = this.createBox(context);
+    else result = this.createBox(context, { value: context.placeholderSymbol });
 
     if (this.caret) result.classes += ' ML__placeholder-selected';
 

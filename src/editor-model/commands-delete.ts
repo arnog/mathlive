@@ -1,6 +1,11 @@
 import { register } from '../editor/commands';
 import type { _Model } from './model-private';
-import { deleteForward, deleteBackward, deleteRange } from './delete';
+import {
+  deleteForward,
+  deleteBackward,
+  deleteRange,
+  isLiteralCommentDeletion,
+} from './delete';
 import { skip } from './commands';
 
 register(
@@ -56,6 +61,11 @@ register(
   },
   {
     target: 'model',
+    recordsCommittedState: (model, selector) =>
+      selector === 'deleteBackward'
+        ? isLiteralCommentDeletion(model, 'backward')
+        : selector === 'deleteForward' &&
+          isLiteralCommentDeletion(model, 'forward'),
     audioFeedback: 'delete',
     canUndo: true,
     changeContent: true,

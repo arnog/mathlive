@@ -519,7 +519,16 @@ export function offsetFromPoint(
     .querySelector('.ML__latex')!
     .getBoundingClientRect();
   if (!bounds) return 0;
-  if (x > bounds.right || y > bounds.bottom + 8)
+  // The right edge of a display still belongs to the clicked row.
+  const body = mathfield.model.root.body;
+  const stack =
+    mathfield.options.experimentalRowContinuation &&
+    body?.length === 2 &&
+    body[1] instanceof ArrayAtom &&
+    ['alignedat', 'gathered'].includes(body[1].environmentName)
+      ? body[1]
+      : undefined;
+  if ((!stack && x > bounds.right) || y > bounds.bottom + 8)
     return mathfield.model.lastOffset;
 
   if (x < bounds.left || y < bounds.top - 8) return 0;
@@ -531,7 +540,11 @@ export function offsetFromPoint(
   // 2/ Find the deepest element that is near the point that was
   // clicked on (the point could be outside of the element)
   //
-  let atom = nearestAtomFromPoint(mathfield, x, y);
+  let atom =
+    stack && x > bounds.right
+      ? (nearestAtomFromPointRecursive(mathfield, new Map(), stack, x, y)[1] ??
+        stack)
+      : nearestAtomFromPoint(mathfield, x, y);
 
   //
   // 3/ Find the first parent from root that doesn't have a `captureSelection`

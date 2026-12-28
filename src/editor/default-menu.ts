@@ -2,7 +2,9 @@ import { MenuItem } from '../public/ui-menu-types';
 import { convertLatexToMarkup } from 'public/mathlive-ssr';
 import { localize } from 'core/l10n';
 import { ModeEditor } from 'editor-mathfield/mode-editor';
-import { setEnvironment } from 'editor-model/array';
+import { canConvertToCases } from 'editor-model/selection-to-system';
+import { currentRow } from 'editor-model/row-navigation';
+import { canToggleRowComment, setEnvironment } from 'editor-model/array';
 import type {
   TabularEnvironment,
   Variant,
@@ -363,6 +365,27 @@ export function getDefaultMenuItems(mf: _Mathfield): MenuItem[] {
         return minRows !== maxRows;
       },
     },
+    ...(['row', 'column'] as const).map((direction, index) => ({
+      label: () =>
+        localize(
+          direction === 'row'
+            ? 'menu.array.row separator'
+            : 'menu.array.column separator'
+        )!,
+      id: 'toggle-' + direction + '-separator',
+      onMenuSelect: () =>
+        mf.executeCommand(['toggleArraySeparator', direction]),
+      visible: () => {
+        const cell = mf.model.parentCell;
+        return (
+          mf.isSelectionEditable &&
+          mf.options.experimentalRowContinuation !== false &&
+          mf.model.parentEnvironment?.environmentName === 'array' &&
+          !!cell &&
+          cell[index] + 1 < shape(mf)[index]
+        );
+      },
+    })),
     {
       label: () => localize('menu.array.add column before')!,
       id: 'add-column-before',
@@ -608,6 +631,28 @@ export function getDefaultMenuItems(mf: _Mathfield): MenuItem[] {
       onMenuSelect: () => mf.executeCommand('pasteFromClipboard'),
       visible: () => mf.hasEditableContent,
       keyboardShortcut: 'meta+V',
+    },
+    {
+      label: () => localize('menu.array.toggle comment')!,
+      id: 'toggle-row-comment',
+      keyboardShortcut: 'ctrl+alt+m',
+      visible: () =>
+        mf.options.experimentalRowContinuation &&
+        mf.isSelectionEditable &&
+        canToggleRowComment(mf.model),
+      onMenuSelect: () => mf.executeCommand('toggleRowComment'),
+    },
+    {
+      label: () => localize('menu.array.convert cases')!,
+      id: 'convert-to-cases',
+      visible: () => canConvertToCases(mf.model),
+      onMenuSelect: () => mf.executeCommand('convertToCases'),
+    },
+    {
+      label: () => localize('menu.array.select row')!,
+      id: 'select-row',
+      visible: () => !!currentRow(mf.model),
+      onMenuSelect: () => mf.executeCommand('selectRow'),
     },
     {
       label: () => localize('menu.select-all')!,

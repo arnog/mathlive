@@ -661,6 +661,16 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
     longLeftrightharpoons: '\u21CB', // None better available.
   };
 
+  // Extensible SVG symbols are operators, not unwrapped text children of a
+  // script layout. MathML requires a token element for the accent/base slot.
+  const svgOperator = (name: string | undefined): string | undefined => {
+    const value =
+      name && Object.prototype.hasOwnProperty.call(SVG_CODE_POINTS, name)
+        ? SVG_CODE_POINTS[name]
+        : undefined;
+    return value ? `<mo stretchy="true">${value}</mo>` : undefined;
+  };
+
   const SPACING = {
     '\\!': -3 / 18,
     '\\ ': 6 / 18,
@@ -896,6 +906,7 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
 
     case 'overunder':
       const overunderAtom = atom as OverunderAtom;
+      body = atom.body;
       overscript = atom.above;
       underscript = atom.below;
       if (
@@ -928,30 +939,25 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
         (overunderAtom.svgBelow || underscript)
       ) {
         result += `<munderover ${makeID(atom.id, options)}>`;
+        result += svgOperator(overunderAtom.svgBody) ?? toMathML(body, options);
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgBody!] ?? toMathML(body, options);
+          svgOperator(overunderAtom.svgBelow) ?? toMathML(underscript, options);
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgBelow!] ??
-          toMathML(underscript, options);
-        result +=
-          SVG_CODE_POINTS[overunderAtom.svgAbove!] ??
-          toMathML(overscript, options);
+          svgOperator(overunderAtom.svgAbove) ?? toMathML(overscript, options);
         result += '</munderover>';
       } else if (overunderAtom.svgAbove || overscript) {
         result +=
           `<mover ${makeID(atom.id, options)}>` +
-          (SVG_CODE_POINTS[overunderAtom.svgBody!] ?? toMathML(body, options));
+          (svgOperator(overunderAtom.svgBody) ?? toMathML(body, options));
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgAbove!] ??
-          toMathML(overscript, options);
+          svgOperator(overunderAtom.svgAbove) ?? toMathML(overscript, options);
         result += '</mover>';
       } else if (overunderAtom.svgBelow || underscript) {
         result +=
           `<munder ${makeID(atom.id, options)}>` +
-          (SVG_CODE_POINTS[overunderAtom.svgBody!] ?? toMathML(body, options));
+          (svgOperator(overunderAtom.svgBody) ?? toMathML(body, options));
         result +=
-          SVG_CODE_POINTS[overunderAtom.svgBelow!] ??
-          toMathML(underscript, options);
+          svgOperator(overunderAtom.svgBelow) ?? toMathML(underscript, options);
         result += '</munder>';
       }
 
@@ -1085,7 +1091,7 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
 
     case 'prompt':
       result =
-        '<menclose notation="roundexbox""">' +
+        '<menclose notation="roundedbox">' +
         toMathML(atom.body, options) +
         '</menclose>';
       break;

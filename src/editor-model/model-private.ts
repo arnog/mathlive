@@ -45,6 +45,9 @@ export class _Model implements Model {
   readonly mathfield: _Mathfield;
 
   root: Atom;
+  // Only live while visiting a matrix operation. History stores the source
+  // offset in its own tree, never in the authored LaTeX.
+  operationReturn?: { operations: ArrayAtom; cursor: Atom };
 
   // Note: in most cases, use mf.switchMode() instead.
   // Changing this directly will not dispatch the 'change-mode' event
@@ -73,16 +76,28 @@ export class _Model implements Model {
     (this as any).mathfield = undefined;
   }
 
+  get operationReturnOffset(): Offset | undefined {
+    if (
+      this.operationReturn &&
+      this.at(this.position)?.parent === this.operationReturn.operations
+    )
+      return this.offsetOf(this.operationReturn.cursor);
+    return undefined;
+  }
+
   getState(): ModelState {
     const selection: Selection = { ranges: [...this._selection.ranges] };
     if (this.selection.direction && this.selection.direction !== 'none')
       selection.direction = this.selection.direction;
 
-    return {
+    const state: ModelState = {
       content: this.root.toJson(),
       selection,
       mode: this.mode,
     };
+    const offset = this.operationReturnOffset;
+    if (offset !== undefined) state.operationReturn = offset;
+    return state;
   }
 
   setState(
@@ -104,9 +119,20 @@ export class _Model implements Model {
       this.mode = state.mode;
       this.root = fromJson(state.content);
       this.selection = state.selection;
+      this.operationReturn = undefined;
+      if (state.operationReturn !== undefined) {
+        const operations = this.at(this.position)?.parent;
+        const cursor = this.at(state.operationReturn);
+        if (
+          operations instanceof ArrayAtom &&
+          cursor &&
+          operations.operationTarget === cursor.parent
+        )
+          this.operationReturn = { operations, cursor };
+      }
       this.silenceNotifications = didSuppress;
       this.contentDidChange(changeOption);
-      this.selectionDidChange();
+      this.selectionDidChange(!!options?.type);
     }
     this.silenceNotifications = wasSuppressing;
   }
@@ -715,6 +741,7 @@ export class _Model implements Model {
     options: {
       content?: boolean;
       selection?: boolean;
+      preserveMode?: boolean;
       type?: ContentChangeType;
       data?: string;
     },
@@ -739,7 +766,8 @@ export class _Model implements Model {
       oldAnchor !== this._anchor ||
       oldPosition !== this._position ||
       compareSelection(this._selection, oldSelection) === 'different';
-    if (options.selection && selectionChanged) this.selectionDidChange();
+    if (options.selection && selectionChanged)
+      this.selectionDidChange(options.preserveMode);
 
     // Notify of content change, if requested
     const contentChanged = this.root.changeCounter !== previousCounter;
@@ -840,9 +868,53 @@ export class _Model implements Model {
 
     const save = this.silenceNotifications;
     this.silenceNotifications = true;
-    const result = this.mathfield.onContentWillChange(options);
-    this.silenceNotifications = save;
-    return result;
+    try {
+      return this.mathfield.onContentWillChange(options);
+    } finally {
+      this.silenceNotifications = save;
+    }
+  }
+
+  // Expose the proposed mode to the host without recording a second edit.
+  canChangeMode(mode: ParseMode): boolean {
+    const { host } = this.mathfield;
+    if (!host) return true;
+    const previous = this.mode;
+    this.mode = mode;
+    try {
+      return host.dispatchEvent(
+        new Event('mode-change', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        })
+      );
+    } finally {
+      this.mode = previous;
+    }
+  }
+
+  // A beforeinput listener can replace the content, move the target, change
+  // editing policy or dispose the field. Never apply a stale edit afterwards.
+  canApplyEdit(options: ContentChangeOptions): boolean {
+    const { root, position, mode, mathfield } = this;
+    if (!mathfield || mathfield.isSelectionEditable === false) return false;
+    const revision = root.changeCounter;
+    const selection = JSON.stringify(this.selection);
+    const readOnly = mathfield.readOnly;
+    const policy = mathfield.options?.experimentalRowContinuation;
+    return (
+      this.contentWillChange(options) &&
+      this.mathfield === mathfield &&
+      this.root === root &&
+      root.changeCounter === revision &&
+      this.position === position &&
+      JSON.stringify(this.selection) === selection &&
+      this.mode === mode &&
+      mathfield.readOnly === readOnly &&
+      mathfield.options?.experimentalRowContinuation === policy &&
+      this.mathfield.isSelectionEditable !== false
+    );
   }
 
   contentDidChange(options: ContentChangeOptions): void {
@@ -879,7 +951,7 @@ export class _Model implements Model {
     this.silenceNotifications = save;
   }
 
-  selectionDidChange(): void {
+  selectionDidChange(preserveMode = false): void {
     // The mathfield could be undefined if the mathfield was disposed
     // while the selection was changing
     if (!this.mathfield) return;
@@ -887,7 +959,7 @@ export class _Model implements Model {
     const save = this.silenceNotifications;
     if (!save) {
       this.silenceNotifications = true;
-      this.mathfield.onSelectionDidChange();
+      this.mathfield.onSelectionDidChange(preserveMode);
     }
 
     this.silenceNotifications = save;

@@ -427,7 +427,10 @@ const DEFAULT_MACROS: MacroDictionary = {
 
 const TEXT_SYMBOLS: Record<string, number> = {
   ' ': 0x0020,
+  '\\ ': 0x0020,
   // want that in Text mode.
+  // Prefer literal punctuation: \\! is also a native spacing command.
+  '!': 0x0021,
   '\\!': 0x0021,
   '\\#': 0x0023,
   '\\$': 0x0024,
@@ -452,12 +455,17 @@ const TEXT_SYMBOLS: Record<string, number> = {
   '\\backslash': 0x005c,
   '`': 0x2018,
   "'": 0x2019,
+  '\\textquotedblleft': 0x201c,
+  '\\textquotedblright': 0x201d,
   '``': 0x201c,
   "''": 0x201d,
   '\\degree': 0x00b0,
   '\\textasciicircum': 0x005e,
   '\\textasciitilde': 0x007e,
   '\\textasteriskcentered': 0x002a,
+  '\\textquotesingle': 0x0027,
+  '\\textquotedbl': 0x0022,
+  '\\textasciigrave': 0x0060,
   '\\textbackslash': 0x005c, // '\'
   '\\textbullet': 0x2022,
   '\\textdollar': 0x0024,

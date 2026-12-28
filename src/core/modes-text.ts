@@ -82,13 +82,14 @@ function emitFontFamilyTextRun(
   return getPropertyRuns(run, 'fontFamily').map((x: Atom[]) => {
     needsWrap =
       needsWrap &&
-      !x.every(
-        (x) =>
-          x.style.fontFamily ||
-          x.style.fontShape ||
-          x.style.fontSeries ||
-          x.style.fontSize
-      );
+      (x.some((a) => a.type === 'text' && a.value === '') ||
+        !x.every(
+          (x) =>
+            x.style.fontFamily ||
+            x.style.fontShape ||
+            x.style.fontSeries ||
+            x.style.fontSize
+        ));
     const s = emitSizeTextRun(x, options);
     const { fontFamily } = x[0].style;
     const command =

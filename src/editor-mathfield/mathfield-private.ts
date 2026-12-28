@@ -1,6 +1,6 @@
+import { isWithinUnlockedPrompt } from '../editor-model/prompt-utils';
 import type {
   ContentChangeOptions,
-  Keybinding,
   KeyboardLayoutName,
 } from '../public/options';
 import type { Mathfield } from '../public/mathfield';
@@ -33,7 +33,13 @@ import {
   removeComposition,
   updateComposition,
 } from '../editor-model/composition';
-import { addRowAfter, addColumnAfter } from '../editor-model/array';
+import {
+  insertArrayCell,
+  isAutomaticRowComment,
+  insertContinuationOperator,
+  isRowCommentAtom,
+  canInsertRowCommentText,
+} from '../editor-model/array';
 
 import {
   delegateKeyboardEvents,
@@ -61,7 +67,10 @@ import {
   get as getOptions,
   effectiveMode,
 } from './options';
-import { normalizeKeybindings } from '../editor/keybindings';
+import {
+  normalizeKeybindings,
+  type NormalizedKeybinding,
+} from '../editor/keybindings';
 import {
   setKeyboardLayoutLocale,
   getActiveKeyboardLayout,
@@ -192,7 +201,7 @@ export class _Mathfield implements Mathfield, KeyboardDelegateInterface {
 
   readonly keyboardDelegate: Readonly<KeyboardDelegate>;
 
-  _keybindings?: readonly Keybinding[]; // Normalized keybindings (raw ones in config)
+  _keybindings?: readonly NormalizedKeybinding[]; // Normalized keybindings (raw ones in config)
   keyboardLayout: KeyboardLayoutName;
 
   inlineShortcutBuffer: {
@@ -437,7 +446,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
     virtualKeyboardToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.currentTarget !== virtualKeyboardToggle) return;
+        if (ev.button !== 0 || ev.currentTarget !== virtualKeyboardToggle)
+          return;
         if (window.mathVirtualKeyboard.visible)
           window.mathVirtualKeyboard.hide();
         else {
@@ -453,15 +463,15 @@ If you are using Vue, this may be because you are using the runtime-only build o
       { signal }
     );
 
-    // Listen for contextmenu events on the field
-    this.field.addEventListener('contextmenu', this, { signal });
+    // The content and both controls share the field's context menu.
+    this.container.addEventListener('contextmenu', this, { signal });
 
     const menuToggle =
       this.element!.querySelector<HTMLElement>('[part=menu-toggle]')!;
     menuToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.currentTarget !== menuToggle) return;
+        if (ev.button !== 0 || ev.currentTarget !== menuToggle) return;
         const menu = this.menu;
         if (menu.state !== 'closed') return;
         this.element!.classList.add('tracking');
@@ -663,7 +673,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
       !this.disabled &&
       this.contentEditable &&
       this.model.findAtom(
-        (a: PromptAtom) => a.type === 'prompt' && !a.locked
+        (a: PromptAtom) => a.type === 'prompt' && isWithinUnlockedPrompt(a)
       ) !== undefined
     );
   }
@@ -681,9 +691,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     const ancestor = Atom.commonAncestor(anchor, cursor);
 
-    if (ancestor?.type === 'prompt' || ancestor?.parentPrompt) return true;
-
-    return false;
+    // A caret can remain inside a prompt after its enclosing prompt is locked.
+    return isWithinUnlockedPrompt(ancestor);
   }
 
   get letterShapeStyle(): 'tex' | 'iso' | 'french' | 'upright' {
@@ -753,7 +762,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     return 'some';
   }
 
-  get keybindings(): readonly Keybinding[] {
+  get keybindings(): readonly NormalizedKeybinding[] {
     if (this._keybindings) return this._keybindings;
 
     const [keybindings, errors] = normalizeKeybindings(
@@ -954,15 +963,10 @@ If you are using Vue, this may be because you are using the runtime-only build o
         break;
 
       case 'resize':
-        if (this.geometryChangeTimer)
-          cancelAnimationFrame(this.geometryChangeTimer);
-
-        this.geometryChangeTimer = requestAnimationFrame(
-          () => isValidMathfield(this) && this.onGeometryChange()
-        );
-        break;
-
       case 'scroll':
+        // Dismiss only the menu that was open at the time of this event.
+        // A queued frame may run after the user has opened another menu.
+        this._menu?.hide();
         if (this.geometryChangeTimer)
           cancelAnimationFrame(this.geometryChangeTimer);
 
@@ -1240,6 +1244,14 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     if (s.length === 0 && this.model.selectionIsCollapsed) return false;
 
+    const literalComment =
+      options?.insertionMode !== 'replaceAll' &&
+      (options?.mode === 'text' ||
+        (options?.mode === 'auto' && this.model.mode === 'text')) &&
+      isAutomaticRowComment(this.model);
+    if (literalComment && !canInsertRowCommentText(this.model, s, options))
+      return false;
+
     // This code path is used when inserting content from the virtual keyboard
     // (i.e. inserting `\sin`). We need to ignore previous key combinations
     // in this case
@@ -1255,11 +1267,24 @@ If you are using Vue, this may be because you are using the runtime-only build o
       globalThis.MathfieldElement.playSound('keypress');
     }
 
-    if (s === '\\\\') {
-      // This string is interpreted as an "insert row after" command
-      addRowAfter(this.model);
-    } else if (s === '&') addColumnAfter(this.model);
-    else {
+    if (
+      !literalComment &&
+      (!options.insertionMode ||
+        options.insertionMode === 'replaceSelection') &&
+      (!options.mode || options.mode === 'auto' || options.mode === 'math')
+    ) {
+      const replaced = insertContinuationOperator(this.model, s);
+      if (replaced !== undefined) {
+        requestUpdate(this);
+        if (options.scrollIntoView) this.scrollIntoView();
+        return replaced;
+      }
+    }
+
+    if (!literalComment && (s === '\\\\' || s === '&')) {
+      if (!insertArrayCell(this.model, s === '&' ? 'column' : 'row'))
+        return false;
+    } else {
       if (this.model.selectionIsCollapsed) {
         const style = { ...computeInsertStyle(this) };
         // If we're inserting a non-alphanumeric character, reset the variant
@@ -1268,11 +1293,11 @@ If you are using Vue, this may be because you are using the runtime-only build o
           style.variantStyle = undefined;
         }
 
-        ModeEditor.insert(this.model, s, { style, ...options });
-      } else ModeEditor.insert(this.model, s, options);
+        if (!ModeEditor.insert(this.model, s, { style, ...options }))
+          return false;
+      } else if (!ModeEditor.insert(this.model, s, options)) return false;
+      this.snapshot(`insert-${this.model.at(this.model.position).type}`);
     }
-
-    this.snapshot(`insert-${this.model.at(this.model.position).type}`);
 
     requestUpdate(this);
     if (options.scrollIntoView) this.scrollIntoView();
@@ -1297,33 +1322,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     const { model } = this;
 
-    //
-    // 1. Confirm that the mode change is allowed
-    //
-    // Dispatch event with the option of canceling.
-    // Set the mode to the requested mode so the event handler can inspect it.
-    const previousMode = model.mode;
-    model.mode = mode;
-    if (
-      this.host &&
-      !this.host.dispatchEvent(
-        new Event('mode-change', {
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        })
-      )
-    ) {
-      model.mode = previousMode;
-      return;
-    }
+    if (!model.canChangeMode(mode)) return;
 
-    // Restore to the current mode
-    model.mode = previousMode;
-
-    //
-    // 2. Perform the mode change, accounting for selection and prefix/suffix
-    //
     model.deferNotifications(
       {
         content: Boolean(suffix) || Boolean(prefix),
@@ -1531,7 +1531,9 @@ If you are using Vue, this may be because you are using the runtime-only build o
     menu.show({
       target: this.element!.querySelector<HTMLElement>('[part=container]')!,
       location,
-      onDismiss: () => this.element?.focus(),
+      onDismiss: () => {
+        if (document.activeElement === document.body) this.element?.focus();
+      },
     });
     return true;
   }
@@ -1616,6 +1618,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
       console.error(`MathLive {{SDK_VERSION}}: unknown prompt ${id}`);
       return;
     }
+    const previousCorrectness = prompt.correctness;
+    const previousLocked = prompt.locked;
     if (state === 'undefined') prompt.correctness = undefined;
     else if (typeof state === 'string') prompt.correctness = state;
 
@@ -1623,6 +1627,11 @@ If you are using Vue, this may be because you are using the runtime-only build o
       prompt.locked = locked;
       prompt.captureSelection = locked;
     }
+    if (
+      prompt.correctness !== previousCorrectness ||
+      prompt.locked !== previousLocked
+    )
+      prompt.isDirty = true;
 
     requestUpdate(this);
   }
@@ -1673,6 +1682,17 @@ If you are using Vue, this may be because you are using the runtime-only build o
     }
   }
 
+  runStructuralTransaction(edit: () => void): void {
+    try {
+      this.undoManager.runStructuralTransaction(edit, () => this.snapshot());
+    } catch (error) {
+      // Rollback reconstructs the native root; refresh its DOM atom bindings.
+      this.dirty = false;
+      requestUpdate(this);
+      throw error;
+    }
+  }
+
   stopCoalescingUndo(): void {
     this.undoManager.stopCoalescing(this.model.selection);
   }
@@ -1711,7 +1731,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     this.undoManager?.reset();
   }
 
-  onSelectionDidChange(): void {
+  onSelectionDidChange(preserveMode = false): void {
     const model = this.model;
 
     // Keep the content of the keyboard sink in sync with the selection.
@@ -1729,7 +1749,17 @@ If you are using Vue, this may be because you are using the runtime-only build o
       const latexGroup = getLatexGroup(model);
       const pos = model.position;
       const cursor = model.at(pos);
-      const mode = cursor.mode ?? effectiveMode(this.options);
+      // The leading boundary of an owned literal comment is a math spacing
+      // atom. Keep an existing text caret there when navigating or restoring
+      // history; switching mode would record a new edit and discard Redo.
+      const commentStart =
+        model.mode === 'text' &&
+        cursor.command === '\\qquad' &&
+        cursor.rightSibling?.mode === 'text' &&
+        isRowCommentAtom(cursor.rightSibling);
+      const mode = commentStart
+        ? 'text'
+        : (cursor.mode ?? effectiveMode(this.options));
       if (
         latexGroup &&
         (pos < model.offsetOf(latexGroup.firstChild) ||
@@ -1748,8 +1778,9 @@ If you are using Vue, this may be because you are using the runtime-only build o
         else if (latexGroup && sibling?.mode !== 'latex')
           model.position = pos - 1;
         else {
-          // We may have moved from math to text, or text to math.
-          this.switchMode(mode);
+          // A restored caret may be in math mode just after a text run.
+          // Switching modes here would snapshot a new edit and discard redo.
+          if (!preserveMode) this.switchMode(mode);
         }
       }
     }
@@ -1865,6 +1896,15 @@ If you are using Vue, this may be because you are using the runtime-only build o
         this.focusBlurInProgress = false;
         this.programmaticFocusInProgress = false;
         this.onBlur({ dispatchEvents: false });
+        return;
+      }
+
+      // The menu may have taken focus inside this shadow root while the
+      // keyboard handoff was pending. Its own dismissal restores the sink.
+      if (this._menu && this._menu.state !== 'closed') {
+        this.focusBlurInProgress = false;
+        this.programmaticFocusInProgress = false;
+        this.connectToVirtualKeyboard();
         return;
       }
 
@@ -2093,7 +2133,6 @@ If you are using Vue, this may be because you are using the runtime-only build o
   }
 
   private onGeometryChange(): void {
-    this._menu?.hide();
     updateSuggestionPopoverPosition(this);
     updateEnvironmentPopover(this);
   }

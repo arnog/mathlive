@@ -20,6 +20,29 @@ import { getDefaultContext } from './context-utils';
 // Using boxes and glue in TeX and LaTeX:
 // https://www.math.utah.edu/~beebe/reports/2009/boxes.pdf
 
+// Ephemeral IDs for interactive rendering. Use one allocator across contexts;
+// clock/random samples can repeat and silently alias distinct native atoms.
+// A base-36 digit counter avoids precision rollover and retains only O(log n)
+// state. The hyphenated namespace is disjoint from numeric seeded IDs.
+const atomIDDigits = [0];
+const atomIDAlphabet = '0123456789abcdefghijklmnopqrstuvwxyz';
+function nextAtomID(): string {
+  const result =
+    'a-' +
+    [...atomIDDigits]
+      .reverse()
+      .map((d) => atomIDAlphabet[d])
+      .join('');
+  let i = 0;
+  while (i < atomIDDigits.length && atomIDDigits[i] === 35) {
+    atomIDDigits[i] = 0;
+    i++;
+  }
+  if (i === atomIDDigits.length) atomIDDigits.push(1);
+  else atomIDDigits[i]++;
+  return result;
+}
+
 type AtomIdsSettings = {
   // **overrideID** If not undefined, unique IDs should be generated for each
   // box so they can be mapped back to an atom.
@@ -29,7 +52,7 @@ type AtomIdsSettings = {
   // (and highlight) numbers in expressions.
   groupNumbers: boolean;
   // **seed** A number to generate a specific range of IDs or the string
-  // "random" to generate a random number.
+  // "random" to allocate an unseeded, unique interactive ID.
   seed: 'random' | number;
 };
 
@@ -64,6 +87,16 @@ export class Context implements ContextInterface {
   // The parent context is used to access inherited properties, namely,
   // registers
   readonly parent?: Context;
+  readonly alignSystemColumns: boolean;
+  // Paired matrix annotations are laid out once per rendering pass.
+  readonly operationRows: WeakMap<
+    object,
+    {
+      body: import('../atoms/array').ArrayRow[];
+      nc: number;
+      totalHeight: number;
+    }
+  >;
 
   readonly registers: Registers;
 
@@ -98,6 +131,7 @@ export class Context implements ContextInterface {
   constructor(
     options?: {
       parent?: Context;
+      alignSystemColumns?: boolean;
       from?: ContextInterface;
       color?: string;
       backgroundColor?: string;
@@ -115,6 +149,11 @@ export class Context implements ContextInterface {
     },
     style?: Style
   ) {
+    this.alignSystemColumns =
+      options?.alignSystemColumns ??
+      options?.parent?.alignSystemColumns ??
+      true;
+    this.operationRows = options?.parent?.operationRows ?? new WeakMap();
     let template: ContextInterface;
     if (options?.parent) {
       this.parent = options.parent;
@@ -207,11 +246,7 @@ export class Context implements ContextInterface {
 
     if (this.atomIdsSettings.overrideID) return this.atomIdsSettings.overrideID;
 
-    if (typeof this.atomIdsSettings.seed !== 'number') {
-      return `${Date.now().toString(36).slice(-2)}${Math.floor(
-        Math.random() * 0x186a0
-      ).toString(36)}`;
-    }
+    if (typeof this.atomIdsSettings.seed !== 'number') return nextAtomID();
 
     const result = this.atomIdsSettings.seed.toString(36);
     this.atomIdsSettings.seed += 1;
@@ -389,8 +424,11 @@ export class Context implements ContextInterface {
     // If the color map does not recognize the color, the raw string is used
     // as a CSS color only if it has the syntax of a CSS color. It ends up in a
     // `style` attribute, so a free-form string must not get through.
-    if ('string' in val)
-      return this.colorMap?.(val.string) ?? validateCssColor(val.string) ?? null;
+    if ('string' in val) {
+      return (
+        this.colorMap?.(val.string) ?? validateCssColor(val.string) ?? null
+      );
+    }
 
     return null;
   }

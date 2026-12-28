@@ -17,6 +17,7 @@ import { applyInterBoxSpacing } from '../core/inter-box-spacing';
 import { convertLatexToMarkup } from '../public/mathlive';
 import { hashCode } from '../common/hash-code';
 import { ModeEditor } from './mode-editor';
+import { refineRootCommentLayout } from './root-layout';
 
 export function requestUpdate(
   mathfield: _Mathfield | undefined | null,
@@ -46,6 +47,7 @@ function makeBox(
 ): Box {
   renderOptions = renderOptions ?? {};
   const context = new Context({
+    alignSystemColumns: mathfield.options.experimentalRowContinuation !== false,
     from: {
       ...mathfield.context,
       atomIdsSettings: {
@@ -65,10 +67,7 @@ function makeBox(
         groupNumbers: renderOptions.forHighlighting ?? false,
       },
       letterShapeStyle: mathfield.options.letterShapeStyle as
-        | 'tex'
-        | 'french'
-        | 'iso'
-        | 'upright',
+        'tex' | 'french' | 'iso' | 'upright',
     },
     mathstyle:
       mathfield.options.defaultMode === 'inline-math'
@@ -160,6 +159,9 @@ export function render(
 ): void {
   if (!isValidMathfield(mathfield)) return;
   renderOptions ??= {};
+  // Prompt locks or imported/undo-restored content can change editability while
+  // focus stays in the same keyboard sink. Keep its accessible state current.
+  mathfield.updateAccessibleReadOnly();
 
   //
   // 1. Hide the virtual keyboard toggle if not applicable
@@ -228,6 +230,24 @@ export function render(
   // 4. Render the selection/caret
   //
   renderSelection(mathfield, renderOptions.interactive);
+  // Newly introduced nested delimiters can request additional font faces after
+  // the runtime's initial font loading completed. Refine only this render's
+  // still-attached native layout when those actual glyph metrics become ready.
+  if (
+    field.querySelector('.ML__root-comments') &&
+    document.fonts.status === 'loading'
+  ) {
+    const rendered = field.firstElementChild;
+    void document.fonts.ready.then(() => {
+      if (
+        isValidMathfield(mathfield) &&
+        !mathfield.dirty &&
+        mathfield.field === field &&
+        field.firstElementChild === rendered
+      )
+        renderSelection(mathfield, renderOptions.interactive);
+    });
+  }
 
   //
   // 5. Update toggle button layout based on content height
@@ -271,6 +291,7 @@ export function renderSelection(
     return;
   }
 
+  refineRootCommentLayout(mathfield);
   const model = mathfield.model;
   // The DOM may mutate when focus or selection moves (placeholders,
   // caret containers, etc.). Recompute atom bounds every time we redraw the

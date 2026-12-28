@@ -31,17 +31,17 @@ function matchPlatform(p: string): boolean {
 }
 
 /**
- * Return the selector matching the keystroke.
+ * Return the normalized binding matching the keystroke.
  * The keybindings and keystroke should be in normalized form
  * (i.e. using key code, e.g. `[KeyQ]`)
  *
  */
-export function getCommandForKeybinding(
-  keybindings: readonly Keybinding[],
+export function getMatchingKeybinding(
+  keybindings: readonly NormalizedKeybinding[],
   mode: ParseMode,
   evt: KeyboardEvent
-): Selector | [Selector, ...any[]] | '' {
-  if (keybindings.length === 0) return '';
+): NormalizedKeybinding | undefined {
+  if (keybindings.length === 0) return undefined;
 
   // Normalize keystroke to the format (order of modifiers) expected
   // by keybindings
@@ -53,7 +53,9 @@ export function getCommandForKeybinding(
     shift: evt.shiftKey,
     alt: evt.altKey,
     ctrl: evt.ctrlKey,
-    meta: evt.metaKey || (evt.ctrlKey && /macos|ios/.test(osPlatform())),
+    meta:
+      evt.metaKey ||
+      (evt.ctrlKey && !evt.altKey && /macos|ios/.test(osPlatform())),
     cmd: false,
     win: false,
   });
@@ -65,11 +67,11 @@ export function getCommandForKeybinding(
       keybindings[i].key === altKeystroke
     ) {
       if (!keybindings[i].ifMode || keybindings[i].ifMode === mode)
-        return keybindings[i].command as Selector | [Selector, ...any[]];
+        return keybindings[i];
     }
   }
 
-  return '';
+  return undefined;
 }
 
 function commandToString(command: string | Selector | string[]): string {
@@ -182,7 +184,15 @@ function normalizeKeybinding(
   //
   // Is this a keybinding specified with a key code (e.g.  `[KeyW]`)?
   //
-  if (/^\[.+\]$/.test(modifiers.key))
+  // Keep Ctrl+Alt letter shortcuts tied to the printed letter even before
+  // layout detection. Explicit codes such as [KeyM] remain physical.
+  if (
+    /^\[.+\]$/.test(modifiers.key) ||
+    (keybinding.command === 'toggleRowComment' &&
+      modifiers.ctrl &&
+      modifiers.alt &&
+      modifiers.key === 'm')
+  )
     return { ...keybinding, key: keystrokeModifiersToString(modifiers) };
 
   //
@@ -225,6 +235,9 @@ function selectorToString(selector: Selector | [Selector, ...any[]]): string {
   return selector as string;
 }
 
+// Keep the source identity even when a layout maps an alias to a key code.
+export type NormalizedKeybinding = Keybinding & { source: Keybinding };
+
 /**
  * Parse the input keybindings and return them normalized:
  * - 'keys' are transformed to 'code' according to the current keyboard layout
@@ -233,9 +246,9 @@ function selectorToString(selector: Selector | [Selector, ...any[]]): string {
 export function normalizeKeybindings(
   keybindings: readonly Keybinding[],
   layout: KeyboardLayout
-): [result: Keybinding[], errors: string[]] {
+): [result: NormalizedKeybinding[], errors: string[]] {
   const errors: string[] = [];
-  const result: Keybinding[] = [];
+  const result: NormalizedKeybinding[] = [];
 
   for (const x of keybindings) {
     try {
@@ -254,7 +267,7 @@ export function normalizeKeybindings(
           )}) with the ${layout.displayName} keyboard layout`
         );
       }
-      result.push(binding);
+      result.push({ ...binding, source: x });
     } catch (error: unknown) {
       if (error instanceof Error) errors.push(error.message);
     }

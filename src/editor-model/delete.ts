@@ -8,6 +8,13 @@ import { MathfieldElement } from 'public/mathfield-element';
 import type { Branch } from 'core/types';
 import type { Range } from 'public/core-types';
 import { ArrayAtom } from 'atoms/array';
+import { TextAtom } from '../atoms/text';
+import {
+  literalRowCommentAtoms,
+  runAlignmentEdit,
+  canRemoveEmptyRowComment,
+  removeEmptyRowComment,
+} from './array';
 
 // import {
 //     arrayFirstCellByRow,
@@ -386,11 +393,90 @@ function onDelete(
   return false;
 }
 
+function literalDeletionPlan(model: _Model, direction: 'backward' | 'forward') {
+  if (
+    model.mathfield.options?.experimentalRowContinuation === false ||
+    model.mode !== 'text' ||
+    model.mathfield.isSelectionEditable === false ||
+    model.selection.ranges.length !== 1
+  )
+    return undefined;
+  if (!model.selectionIsCollapsed) {
+    const nodes = model.getAtoms(range(model.selection));
+    const scope = nodes.length ? literalRowCommentAtoms(nodes[0]) : undefined;
+    if (!scope) return undefined;
+    const members = new Set(scope);
+    return nodes.every((a) => members.has(a)) ? { nodes, scope } : undefined;
+  }
+  const cursor = model.at(model.position),
+    target = direction === 'backward' ? cursor : cursor.rightSibling;
+  const scope = target
+    ? literalRowCommentAtoms(target)
+    : direction === 'forward'
+      ? literalRowCommentAtoms(cursor)
+      : undefined;
+  return scope ? { nodes: target ? [target] : [], scope } : undefined;
+}
+
+/** The command dispatcher must not take its own pre-snapshot for these native
+ * literal edits; the same native transaction records the actual committed state.
+ */
+export function isLiteralCommentDeletion(
+  model: _Model,
+  direction: 'backward' | 'forward'
+): boolean {
+  return !!literalDeletionPlan(model, direction);
+}
+
+function applyLiteralDeletion(
+  model: _Model,
+  nodes: readonly Atom[],
+  scope: readonly Atom[]
+): void {
+  const parent = nodes[0].parent!,
+    previous = nodes[0].leftSibling,
+    selected = new Set(nodes);
+  let marker: TextAtom | undefined;
+  if (previous.mode !== 'text' || scope.every((a) => selected.has(a))) {
+    marker = new TextAtom('', '', { ...nodes[nodes.length - 1].style });
+    parent.addChildBefore(marker, nodes[0]);
+  }
+  for (const atom of nodes) parent.removeChild(atom);
+  model.position = model.offsetOf(marker ?? previous);
+  model.announce('delete', undefined, [...nodes]);
+}
+
+function deleteLiteralComment(
+  model: _Model,
+  direction: 'backward' | 'forward'
+): boolean {
+  const plan = literalDeletionPlan(model, direction);
+  if (!plan) return false;
+  if (
+    direction === 'backward' &&
+    model.selectionIsCollapsed &&
+    canRemoveEmptyRowComment(model)
+  )
+    return removeEmptyRowComment(model);
+  if (
+    !plan.nodes.length ||
+    (model.selectionIsCollapsed && !plan.nodes[0].value)
+  )
+    return false;
+  return runAlignmentEdit(
+    model,
+    () => applyLiteralDeletion(model, plan.nodes, plan.scope),
+    direction === 'backward' ? 'deleteContentBackward' : 'deleteContentForward'
+  );
+}
+
 /**
  * Delete the item at the current position
  */
 export function deleteBackward(model: _Model): boolean {
   if (!model.mathfield.isSelectionEditable) return false;
+  if (isLiteralCommentDeletion(model, 'backward'))
+    return deleteLiteralComment(model, 'backward');
 
   if (!model.contentWillChange({ inputType: 'deleteContentBackward' }))
     return false;
@@ -448,6 +534,8 @@ export function deleteBackward(model: _Model): boolean {
  */
 export function deleteForward(model: _Model): boolean {
   if (!model.mathfield.isSelectionEditable) return false;
+  if (isLiteralCommentDeletion(model, 'forward'))
+    return deleteLiteralComment(model, 'forward');
 
   if (!model.contentWillChange({ inputType: 'deleteContentForward' }))
     return false;
@@ -524,6 +612,17 @@ export function deleteRange(
   type: ContentChangeType
 ): boolean {
   const result = model.getAtoms(range);
+  if (model.mode === 'text' && result.length) {
+    const text = literalRowCommentAtoms(result[0]),
+      selected = new Set(result);
+    if (text?.length === result.length && text.every((a) => selected.has(a))) {
+      return model.deferNotifications(
+        { content: true, selection: true, type },
+        () => applyLiteralDeletion(model, result, text)
+      );
+    }
+  }
+
   if (result.length > 0 && result[0].parent) {
     //
     //  multiline environment (`\\displaylines`, `multline`, `split`, `gather`, etc...)
@@ -869,6 +968,11 @@ function deleteRow(
   // @fixme: we currently only handle the case where there is only one column
   // but in some cases (e.g. `align`) there could be more than one column
   if (atom.rows[row].length > 1) return false;
+
+  // A row join requires a destination. Consume the key at either outer
+  // boundary before removing the source row.
+  if (direction === 'forward' ? row === atom.rowCount - 1 : row === 0)
+    return true;
 
   // Capture the content of the current cell
   const content = atom.getCell(row, 0);

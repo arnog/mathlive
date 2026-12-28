@@ -7,9 +7,11 @@ module.exports = {
     '**/__tests__/**/*.+(ts|tsx|js)',
     '**/?(*.)+(spec|test).+(ts|tsx|js)',
   ],
-  testPathIgnorePatterns: ["<rootDir>/test/playwright-tests/"],
+  testPathIgnorePatterns: ['<rootDir>/test/playwright-tests/'],
   // reporters: ['jest-silent-reporter'],
   moduleNameMapper: {
+    '^(formats|atoms|virtual-keyboard|core|editor|editor-model|editor-mathfield|public|common|ui|latex-commands)/(.*)$':
+      '<rootDir>/src/$1/$2',
     '.*\\.(sass|less|css)$': '<rootDir>/test/__mocks__/styleMock.js',
   },
   moduleFileExtensions: ['js', 'json', 'ts', 'esm.js'],

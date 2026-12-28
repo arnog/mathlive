@@ -1,6 +1,7 @@
 import { LatexAtom } from '../atoms/latex';
 import { suggest } from '../latex-commands/definitions-utils';
 
+import { insertContinuationOperator } from '../editor-model/array';
 import type { _Model } from '../editor-model/model-private';
 
 import {
@@ -123,10 +124,7 @@ export function acceptCommandSuggestion(model: _Model): boolean {
 export function complete(
   mathfield: _Mathfield,
   completion:
-    | 'reject'
-    | 'accept'
-    | 'accept-suggestion'
-    | 'accept-all' = 'accept',
+    'reject' | 'accept' | 'accept-suggestion' | 'accept-all' = 'accept',
   options?: { mode?: ParseMode; selectItem?: boolean }
 ): boolean {
   hideSuggestionPopover(mathfield);
@@ -159,6 +157,11 @@ export function complete(
   mathfield.switchMode(options?.mode ?? 'math');
 
   if (completion === 'reject') return true;
+  const replaced = insertContinuationOperator(mathfield.model, latex);
+  if (replaced !== undefined) {
+    if (replaced) mathfield.model.announce('replacement');
+    return true;
+  }
 
   const style = { ...computeInsertStyle(mathfield) };
   // If we're inserting a non-alphanumeric character, reset the variant

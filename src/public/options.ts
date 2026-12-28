@@ -278,6 +278,17 @@ export type EditingOptions = {
 
   smartMode: boolean;
 
+  /** Continue equations and logical chains with Enter. On a suggestion,
+   * Tab reuses an existing deeper operator and Enter returns one level.
+   * Shift+Tab centers an empty continuation. Backspace removes the symbol,
+   * then cancels a wholly empty generated row. Tab after a complete statement
+   * can open a comment. Native bindings and nested inputs retain priority.
+   * In auto mode, ordinary expressions keep the host's Tab and Enter behavior.
+   * Set true to include standalone expressions, or false to disable row keys.
+   * @defaultValue 'auto'
+   */
+  experimentalRowContinuation: boolean | 'auto';
+
   smartFence: boolean;
 
   smartSuperscript: boolean;

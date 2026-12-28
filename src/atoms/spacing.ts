@@ -1,3 +1,4 @@
+import type { ArrayAtom } from './array';
 import type { LatexValue } from '../public/core-types';
 
 import { Atom } from '../core/atom-class';
@@ -41,9 +42,17 @@ export class SpacingAtom extends Atom {
       result = new Box(null, { classes: 'ML__mspace' });
       result.left = context.toEm(this.width);
     } else {
+      // Keep the serialized operation marker and its caret stop. Only a
+      // matching matrix and operation list use the compact visual separator.
+      const next =
+        this.command === '\\qquad' && this.parent
+          ? this.rightSibling
+          : undefined;
+      const operation =
+        next?.type === 'array' && (next as ArrayAtom).operationTarget;
       const spacingCls =
         {
-          '\\qquad': 'ML__qquad',
+          '\\qquad': operation ? 'ML__enspace' : 'ML__qquad',
           '\\quad': 'ML__quad',
           '\\enspace': 'ML__enspace',
           '\\;': 'ML__thickspace',

@@ -204,6 +204,9 @@ export class PromptAtom extends Atom {
 
     if (this.correctness === 'correct') command += '[correct]';
     else if (this.correctness === 'incorrect') command += '[incorrect]';
+    // The lock flag occupies the third optional argument. Without an explicit
+    // empty correctness slot, the parser treats [locked] as legacy default math.
+    else if (this.locked) command += '[]';
 
     if (this.locked) command += '[locked]';
     return latexCommand(command, value);
