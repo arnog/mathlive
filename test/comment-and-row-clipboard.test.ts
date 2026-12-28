@@ -239,3 +239,40 @@ test.each(['x=1', String.raw`\begin{alignedat}{1}x&=1\end{alignedat}`])(
     expect(toggleRowComment(model)).toBe(true);
   }
 );
+
+test('rich cross-cell paste inserts without erasing unselected math', () => {
+  const { model, board, history } = setup(
+    String.raw`\begin{alignedat}{1}x&=1\end{alignedat}`
+  );
+  model.position = model.offsetOf(board().getCell(0, 0)![1]);
+  const data = JSON.stringify(
+    [...parseLatex('b'), board().getCell(0, 1)![0], ...parseLatex('=')].map(
+      (atom) => atom.toJson()
+    )
+  );
+  expect(
+    new MathModeEditor().onPaste(model.mathfield, {
+      getData: () => data,
+    } as unknown as DataTransfer)
+  ).toBe(true);
+  expect(Atom.serialize(board().getCell(0, 1)!, {})).toBe('==1');
+  expect(history.undo()).toBe(true);
+  expect(Atom.serialize(board().getCell(0, 1)!, {})).toBe('=1');
+});
+
+test('plain math paste has a single cancellable preflight', () => {
+  const { model } = setup('x');
+  model.position = 1;
+  expect(new MathModeEditor().onPaste(model.mathfield, '2')).toBe(true);
+  expect(model.contentWillChange).toHaveBeenCalledTimes(1);
+  expect(model.getValue()).toBe('x2');
+});
+
+test('disabled continuation leaves multiline text paste after qquad native', () => {
+  const { model } = setup(String.raw`x=1\qquad\text{Units}`);
+  model.mathfield.options.experimentalRowContinuation = false;
+  model.position = model.lastOffset;
+  model.mode = 'text';
+  expect(new TextModeEditor().onPaste(model.mathfield, 'a\nb')).toBe(true);
+  expect(model.getValue()).toContain('Units');
+});

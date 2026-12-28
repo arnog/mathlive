@@ -35,7 +35,7 @@ import {
 } from '../editor-model/composition';
 import {
   insertArrayCell,
-  isInRowComment,
+  isAutomaticRowComment,
   insertContinuationOperator,
   isRowCommentAtom,
   canInsertRowCommentText,
@@ -1248,7 +1248,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
       options?.insertionMode !== 'replaceAll' &&
       (options?.mode === 'text' ||
         (options?.mode === 'auto' && this.model.mode === 'text')) &&
-      isInRowComment(this.model);
+      isAutomaticRowComment(this.model);
     if (literalComment && !canInsertRowCommentText(this.model, s, options))
       return false;
 

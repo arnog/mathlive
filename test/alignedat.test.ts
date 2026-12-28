@@ -121,3 +121,14 @@ describe('native explicit alignedat', () => {
     expect(array(latex).colCount).toBe(8);
   });
 });
+
+test('explicit gaps follow alignedat boundaries through edits and fresh import', () => {
+  const a = array(
+    String.raw`\begin{alignedat}{1}a&=1\\[8pt]b&=2\end{alignedat}`
+  );
+  expect(a.rowCount).toBe(2);
+  a.addRowAfter(0);
+  expect(array(serialize([a])).rowGaps.map((g) => g.dimension)).toEqual([0, 8]);
+  a.removeRow(1);
+  expect(array(serialize([a])).rowGaps.map((g) => g.dimension)).toEqual([8]);
+});

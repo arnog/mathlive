@@ -186,7 +186,7 @@ export type ArrayAtomConstructorOptions = {
   classes?: string[];
 };
 
-type ArrayRow = {
+export type ArrayRow = {
   cells: Box[];
   height: number;
   depth: number;
@@ -1093,42 +1093,13 @@ export class ArrayAtom extends Atom {
     return rows;
   }
 
-  render(context: Context): Box | null {
-    // See http://tug.ctan.org/macros/latex/base/ltfsstrc.dtx
-    // and http://tug.ctan.org/macros/latex/base/lttab.dtx
-
-    const innerContext = new Context(
-      { parent: context, mathstyle: this.mathstyleName },
-      this.style
-    );
-
-    const arrayRuleWidth = innerContext.getRegisterAsEm('arrayrulewidth');
-    const arrayColSep = innerContext.getRegisterAsEm('arraycolsep');
-    const doubleRuleSep = innerContext.getRegisterAsEm('doublerulesep');
-
-    // Row spacing
+  private renderRows(innerContext: Context) {
     const operationTarget = this.operationTarget;
     const arraystretch =
       operationTarget?.arraystretch ??
       this.arraystretch ??
       innerContext.getRegisterAsNumber('arraystretch') ??
       1.0;
-    let arraycolsep =
-      typeof this.arraycolsep === 'number' ? this.arraycolsep : arrayColSep;
-    // A one-column operation block already has a separator on its left.
-    if (operationTarget) arraycolsep = 0;
-    else if (this.colSeparationType === 'small') {
-      // We're in a {smallmatrix}. Default column space is \thickspace,
-      // i.e. 5/18em = 0.2778em, per amsmath.dtx for {smallmatrix}.
-      // But that needs adjustment because LaTeX applies \scriptstyle to the
-      // entire array, including the colspace, but this function applies
-      // \scriptstyle only inside each element.
-      const localMultiplier = new Context({
-        parent: context,
-        mathstyle: 'scriptstyle',
-      }).scalingFactor;
-      arraycolsep = 0.2778 * (localMultiplier / context.scalingFactor);
-    }
     const arrayskip = arraystretch * BASELINE_SKIP;
     const arstrutHeight = 0.7 * arrayskip;
     const arstrutDepth = 0.3 * arrayskip; // \@arstrutbox in lttab.dtx
@@ -1247,43 +1218,79 @@ export class ArrayAtom extends Atom {
       body.push(outrow);
     }
 
-    // A block or fraction can make one matrix row much taller than its
-    // neighbours. Follow the actual baselines, including authored row gaps.
-    if (operationTarget) {
-      const targetRows = context.rowMetrics.get(operationTarget);
-      if (targetRows?.length === body.length) {
-        // Use the matrix baselines as a minimum. An operation may itself
-        // contain a taller fraction or an explicit row gap.
-        totalHeight = 0;
-        for (const [i, row] of body.entries()) {
-          const target = targetRows[i];
-          if (i > 0) {
-            const previous = targetRows[i - 1];
-            // Preserve explicit matrix gaps. Give oversized operations the
-            // usual TeX inter-row clearance between stacked fractions.
-            const gap =
-              target.pos - target.height - previous.pos - previous.depth;
-            const crowded =
-              body[i - 1].depth > previous.depth || row.height > target.height;
-            totalHeight += crowded
+    return { body, nc, totalHeight };
+  }
+
+  render(context: Context): Box | null {
+    // See http://tug.ctan.org/macros/latex/base/ltfsstrc.dtx
+    // and http://tug.ctan.org/macros/latex/base/lttab.dtx
+
+    const innerContext = new Context(
+      { parent: context, mathstyle: this.mathstyleName },
+      this.style
+    );
+
+    const arrayRuleWidth = innerContext.getRegisterAsEm('arrayrulewidth');
+    const arrayColSep = innerContext.getRegisterAsEm('arraycolsep');
+    const doubleRuleSep = innerContext.getRegisterAsEm('doublerulesep');
+
+    // Row spacing
+    const operationTarget = this.operationTarget;
+    let arraycolsep =
+      typeof this.arraycolsep === 'number' ? this.arraycolsep : arrayColSep;
+    // A one-column operation block already has a separator on its left.
+    if (operationTarget) arraycolsep = 0;
+    else if (this.colSeparationType === 'small') {
+      // We're in a {smallmatrix}. Default column space is \thickspace,
+      // i.e. 5/18em = 0.2778em, per amsmath.dtx for {smallmatrix}.
+      // But that needs adjustment because LaTeX applies \scriptstyle to the
+      // entire array, including the colspace, but this function applies
+      // \scriptstyle only inside each element.
+      const localMultiplier = new Context({
+        parent: context,
+        mathstyle: 'scriptstyle',
+      }).scalingFactor;
+      arraycolsep = 0.2778 * (localMultiplier / context.scalingFactor);
+    }
+    // Lay out both halves before sizing the delimiters. Reuse the operation
+    // cells when the following sibling renders so each atom binds only once.
+    const rows =
+      context.operationRows.get(this) ?? this.renderRows(innerContext);
+    const { body, nc } = rows;
+    let { totalHeight } = rows;
+    const owner = this.parent?.type === 'leftright' ? this.parent : this;
+    const operations = owner.parent && owner.rightSibling?.rightSibling;
+    if (
+      operations instanceof ArrayAtom &&
+      operations.operationTarget === this
+    ) {
+      const notes = operations.renderRows(
+        new Context(
+          { parent: context, mathstyle: operations.mathstyleName },
+          operations.style
+        )
+      );
+      totalHeight = 0;
+      let previousBottom = 0;
+      let crowded = false;
+      for (const [i, row] of body.entries()) {
+        const note = notes.body[i];
+        if (i > 0) {
+          const gap = row.pos - row.height - previousBottom;
+          totalHeight +=
+            crowded || note.height > row.height
               ? Math.max(gap, innerContext.getRegisterAsEm('jot'))
               : gap;
-          }
-          row.height = Math.max(row.height, target.height);
-          row.depth = Math.max(row.depth, target.depth);
-          row.pos = totalHeight + row.height;
-          totalHeight = row.pos + row.depth;
         }
+        previousBottom = row.pos + row.depth;
+        crowded = note.depth > row.depth;
+        row.height = note.height = Math.max(row.height, note.height);
+        row.depth = note.depth = Math.max(row.depth, note.depth);
+        row.pos = note.pos = totalHeight + row.height;
+        totalHeight = row.pos + row.depth;
       }
-    } else if (
-      this.rightSibling?.command === '\\qquad' ||
-      (this.parent?.type === 'leftright' &&
-        this.parent.rightSibling?.command === '\\qquad')
-    ) {
-      context.rowMetrics.set(
-        this,
-        body.map(({ height, depth, pos }) => ({ height, depth, pos }))
-      );
+      notes.totalHeight = totalHeight;
+      context.operationRows.set(operations, notes);
     }
 
     // For inline array environments, align the first row's baseline rather than
@@ -1640,6 +1647,14 @@ export class ArrayAtom extends Atom {
   addRowBefore(row: number): void {
     this.invalidateContinuation(false);
     this.rebaseRowOrigins(row, false);
+    // A gap after row i belongs to the same boundary as rule i + 1.
+    const gap = Math.max(0, row - 1);
+    if (gap < this.rowGaps.length)
+      this.rowGaps = [
+        ...this.rowGaps.slice(0, gap),
+        { dimension: 0 },
+        ...this.rowGaps.slice(gap),
+      ];
     this.rowLines = this.rowLines.map((i) => (i >= row ? i + 1 : i));
     console.assert(this.type === 'array' && Array.isArray(this._rows));
 
@@ -1658,29 +1673,18 @@ export class ArrayAtom extends Atom {
   }
 
   addRowAfter(row: number): void {
-    this.invalidateContinuation(false);
-    this.rebaseRowOrigins(row + 1, false);
-    this.rowLines = this.rowLines.map((i) => (i > row ? i + 1 : i));
-    console.assert(this.type === 'array' && Array.isArray(this._rows));
-
-    this._rows.splice(
-      row + 1,
-      0,
-      Array.from({ length: this.colCount }, () =>
-        makeEmptyCell(
-          this,
-          !this.isMultiline && this.environmentName !== 'alignedat'
-        )
-      )
-    );
-
-    adjustBranches(this);
-    this.isDirty = true;
+    this.addRowBefore(row + 1);
   }
 
   removeRow(row: number): void {
     this.invalidateContinuation(false);
     this.rebaseRowOrigins(row, true);
+    const gap = Math.max(0, row - 1);
+    if (gap < this.rowGaps.length)
+      this.rowGaps = [
+        ...this.rowGaps.slice(0, gap),
+        ...this.rowGaps.slice(gap + 1),
+      ];
     this.rowLines = this.rowLines
       .filter((i) => i !== row && !(row === 0 && i === 1))
       .map((i) => (i > row ? i - 1 : i));

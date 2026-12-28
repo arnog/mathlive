@@ -20,6 +20,7 @@ import { _Model } from '../src/editor-model/model-private';
 import { UndoManager } from '../src/editor/undo';
 import {
   addColumnPairAfter,
+  addColumnAfter,
   addColumnPairBefore,
   removeColumnPair,
   clearArrayCell,
@@ -160,7 +161,7 @@ test.each([
   '\\begin{alignedat}{2}a&=',
   '\\begin{alignedat}{2}a&=b\\end{matrix}',
   '\\begin{alignedat}a&=b\\end{alignedat}',
-  '\\begin{alignedat}{2}a&=b\\\\[2pt]c&=d\\end{alignedat}',
+  '\\begin{alignedat}{2}a&=b\\\\[2pt c&=d\\end{alignedat}',
   '\\begin{alignedat}{1.5}a&=b\\end{alignedat}',
   '\\begin{alignedat}{99999}a&=b\\end{alignedat}',
 ])('malformed input retains diagnosed recoverable source: %s', (source) => {
@@ -3333,4 +3334,17 @@ test('Tab skips comment characters that cannot be native leap targets', () => {
   });
   expect(target).toBe(false);
   expect(textVisits).toBe(0);
+});
+
+test('a refused column inside a fraction preserves redo', () => {
+  const { model, history } = setup();
+  model.root.body = parseLatex(String.raw`\frac{x}{y}`);
+  model.position = model.offsetOf(model.atoms.find((a) => a.value === 'x')!);
+  history.snapshot();
+  model.root.body = parseLatex('q');
+  history.snapshot();
+  expect(history.undo()).toBe(true);
+  expect(addColumnAfter(model)).toBe(false);
+  expect(history.redo()).toBe(true);
+  expect(model.root.body![1].value).toBe('q');
 });

@@ -88,10 +88,14 @@ export class Context implements ContextInterface {
   // registers
   readonly parent?: Context;
   readonly alignSystemColumns: boolean;
-  // Share numerical metrics only within this rendering pass.
-  readonly rowMetrics: WeakMap<
+  // Paired matrix annotations are laid out once per rendering pass.
+  readonly operationRows: WeakMap<
     object,
-    { height: number; depth: number; pos: number }[]
+    {
+      body: import('../atoms/array').ArrayRow[];
+      nc: number;
+      totalHeight: number;
+    }
   >;
 
   readonly registers: Registers;
@@ -149,7 +153,7 @@ export class Context implements ContextInterface {
       options?.alignSystemColumns ??
       options?.parent?.alignSystemColumns ??
       true;
-    this.rowMetrics = options?.parent?.rowMetrics ?? new WeakMap();
+    this.operationRows = options?.parent?.operationRows ?? new WeakMap();
     let template: ContextInterface;
     if (options?.parent) {
       this.parent = options.parent;

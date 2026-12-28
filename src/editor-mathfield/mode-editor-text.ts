@@ -5,7 +5,7 @@ import type { ContextInterface } from '../core/types';
 import { Atom } from '../core/atom-class';
 import { TextAtom } from '../atoms/text';
 import {
-  isInRowComment,
+  isAutomaticRowComment,
   canInsertRowCommentText,
   preserveEmptyRootCommentContinuation,
 } from '../editor-model/array';
@@ -26,7 +26,7 @@ export class TextModeEditor extends ModeEditor {
     if (!data) return false;
 
     const text = typeof data === 'string' ? data : data.getData('text/plain');
-    if (isInRowComment(mathfield.model)) {
+    if (isAutomaticRowComment(mathfield.model)) {
       const model = mathfield.model;
       if (
         !text ||
@@ -68,7 +68,7 @@ export class TextModeEditor extends ModeEditor {
 
   insert(model: _Model, text: string, options: InsertOptions = {}): boolean {
     const comment =
-      options.insertionMode !== 'replaceAll' && isInRowComment(model);
+      options.insertionMode !== 'replaceAll' && isAutomaticRowComment(model);
     const event = { data: text, inputType: 'insertText' as const };
     if (comment) {
       if (

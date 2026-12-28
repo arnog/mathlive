@@ -9,7 +9,7 @@ import { parseLatex } from '../core/parser';
 import { fromJson } from '../core/atom';
 import { Atom } from '../core/atom-class';
 import {
-  isInRowComment,
+  isAutomaticRowComment,
   preserveEmptyRootCommentContinuation,
 } from '../editor-model/array';
 import { completeRelation } from '../editor-model/continuation-grammar';
@@ -163,6 +163,8 @@ export class MathModeEditor extends ModeEditor {
           let currentRow = Number(cursor.parentBranch![0]);
           let currentColumn = Number(cursor.parentBranch![1]);
           const maxColumns = cursor.parent.maxColumns;
+          const originalColumns = cursor.parent.colCount;
+          const originalRow = currentRow;
           while (
             cursor.parent.colCount - currentColumn < columns.length &&
             cursor.parent.colCount < maxColumns
@@ -171,7 +173,7 @@ export class MathModeEditor extends ModeEditor {
 
           // add content to the first cell
           cursor.parent.addChildrenAfter(columns[0], cursor);
-          // replace the rest of the columns
+          // Insert before unselected content in neighbouring cells.
           for (let i = 1; i < columns.length; i++) {
             currentColumn++;
             if (currentColumn >= maxColumns) {
@@ -179,7 +181,14 @@ export class MathModeEditor extends ModeEditor {
               cursor.parent.addRowAfter(currentRow);
               currentRow++;
             }
-            cursor.parent.setCell(currentRow, currentColumn, columns[i]);
+            const tail =
+              currentRow === originalRow && currentColumn < originalColumns
+                ? cursor.parent.getCell(currentRow, currentColumn)!.slice(1)
+                : [];
+            cursor.parent.setCell(currentRow, currentColumn, [
+              ...columns[i],
+              ...tail,
+            ]);
           }
         } else {
           cursor.parent!.addChildrenAfter(
@@ -243,14 +252,11 @@ export class MathModeEditor extends ModeEditor {
         requestUpdate(mathfield);
         return true;
       }
-      mathfield.stopCoalescingUndo();
-      mathfield.stopRecording();
-      if (this.insert(mathfield.model, text, { format })) {
-        mathfield.startRecording();
-        mathfield.snapshot('paste');
-        requestUpdate(mathfield);
-      }
-      mathfield.startRecording();
+      mathfield.runStructuralTransaction(() => {
+        this.insert(model, text, { format, silenceNotifications: true });
+      });
+      model.contentDidChange({ inputType: 'insertFromPaste', data: text });
+      requestUpdate(mathfield);
       return true;
     }
 
@@ -274,7 +280,7 @@ export class MathModeEditor extends ModeEditor {
     if (!options.format) options.format = 'auto';
 
     const restoreComment =
-      options.insertionMode !== 'replaceAll' && isInRowComment(model)
+      options.insertionMode !== 'replaceAll' && isAutomaticRowComment(model)
         ? preserveEmptyRootCommentContinuation(model)
         : undefined;
     const { silenceNotifications } = model;

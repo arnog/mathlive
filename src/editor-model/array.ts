@@ -1302,21 +1302,14 @@ function editRootRow(
   return runAlignmentEdit(
     model,
     () => {
-      const gaps = [...array.rowGaps];
       const target = operation === 'after' ? row + 1 : row;
       if (operation === 'remove') {
         array.removeRow(row);
-        array.rowGaps = [...gaps.slice(0, row), ...gaps.slice(row + 1)];
       } else if (operation === 'clear') array.setCell(row, 0, []);
       else {
         if (operation === 'before') array.addRowBefore(row);
         else array.addRowAfter(row);
         array.setCell(target, 0, []);
-        array.rowGaps = [
-          ...gaps.slice(0, target),
-          { dimension: 0 },
-          ...gaps.slice(target),
-        ];
       }
       model.position = model.offsetOf(
         array.getCell(Math.min(target, array.rowCount - 1), 0)![0]
@@ -1428,16 +1421,7 @@ function continueRootBlock(
         : { row: 0, col: 0, index: group.getCell(0, 0)!.length - 1 };
     }
     const committedCell = array.getCell(row, 0)!;
-    const oldGaps = Array.from(
-      { length: Math.max(array.rowGaps.length, row + 1) },
-      (_, i) => array.rowGaps[i] ?? { dimension: 0 }
-    );
     array.addRowAfter(row);
-    array.rowGaps = [
-      ...oldGaps.slice(0, row + 1),
-      { dimension: 0 },
-      ...oldGaps.slice(row + 1),
-    ];
     array.setCell(row + 1, 0, []);
     model.position = model.offsetOf(array.getCell(row + 1, 0)![0]);
     if (prefix) {
@@ -2870,11 +2854,9 @@ function joinBoundary(
   return runAlignmentEdit(
     model,
     () => {
-      const gaps = [...array.rowGaps];
       array.removeRow(row);
       array.setCell(row - 1, target, [...right, ...current]);
       if (annotated) array.setCell(row - 1, end + 1, comments);
-      array.rowGaps = [...gaps.slice(0, row - 1), ...gaps.slice(row)];
       model.position = model.offsetOf(
         right[right.length - 1] ?? array.getCell(row - 1, target)![0]
       );
@@ -2931,10 +2913,8 @@ function removeEmptyDeclaredRow(model: _Model, checkOnly: boolean): boolean {
   return runAlignmentEdit(
     model,
     () => {
-      const target = lastRowMathAtom(array, row - 1),
-        gaps = [...array.rowGaps];
+      const target = lastRowMathAtom(array, row - 1);
       array.removeRow(row);
-      array.rowGaps = [...gaps.slice(0, row - 1), ...gaps.slice(row)];
       model.position = model.offsetOf(target);
     },
     'deleteContent'
@@ -3004,13 +2984,6 @@ function editGeneratedRow(
         )
           target = lastRowMathAtom(target, target.rowCount - 1);
         board.removeRow(blank);
-        const gap = Math.min(blank, board.rowGaps.length - 1);
-        if (blank <= board.rowGaps.length) {
-          board.rowGaps = [
-            ...board.rowGaps.slice(0, gap),
-            ...board.rowGaps.slice(gap + 1),
-          ];
-        }
         model.position = model.offsetOf(target);
       },
       'deleteContent'
@@ -3123,12 +3096,6 @@ function editGeneratedRow(
           }
         } else {
           array.removeRow(row);
-          if (pending.rootBlock) {
-            array.rowGaps = [
-              ...array.rowGaps.slice(0, row),
-              ...array.rowGaps.slice(row + 1),
-            ];
-          }
         }
         if (commentAtom && caret && isRowCommentAtom(commentAtom)) {
           model.mode = caret.mode;
@@ -3641,6 +3608,13 @@ export function literalRowCommentAtoms(
 export function isInRowComment(model: _Model): boolean {
   return !!activeRawComment(model, false) || !!activeComment(model, false);
 }
+export function isAutomaticRowComment(model: _Model): boolean {
+  return (
+    model.mathfield.options?.experimentalRowContinuation !== false &&
+    isInRowComment(model)
+  );
+}
+
 function retainContinuation(
   array: ArrayAtom,
   pending: GeneratedContinuation | undefined,
@@ -4184,19 +4158,8 @@ function continueAnnotatedRoot(
     return false;
   if (checkOnly) return true;
   return runAlignmentEdit(model, () => {
-    const gaps = [...array.rowGaps];
     array.addRowAfter(row);
     array.setCell(row + 1, 0, []);
-    // Only shift an existing explicit gap sequence. Implicit trailing zero
-    // gaps need no entry; appending at array.length would attach a new gap to
-    // an unrelated earlier row when native rowGaps is shorter than rowCount.
-    if (row < gaps.length) {
-      array.rowGaps = [
-        ...gaps.slice(0, row + 1),
-        { dimension: 0 },
-        ...gaps.slice(row + 1),
-      ];
-    }
     model.mode = 'math';
     model.position = model.offsetOf(array.getCell(row + 1, 0)![0]);
   });
@@ -4251,14 +4214,8 @@ function continueComment(model: _Model, checkOnly = false): boolean {
       defaultMode: 'math',
     });
   return runAlignmentEdit(model, () => {
-    const gaps = [...array.rowGaps];
     array.addRowAfter(row);
     array.setCell(row + 1, step, [repeated]);
-    array.rowGaps = [
-      ...gaps.slice(0, row + 1),
-      { dimension: 0 },
-      ...gaps.slice(row + 1),
-    ];
     array.generatedContinuation = {
       version: 1,
       row: row + 1,
@@ -4467,25 +4424,20 @@ export function addRowAfter(model: _Model): boolean {
   if (array?.isRootPropositionStack) return editRootRow(model, 'after');
   if (array) return editAlignedat(model, 'row-after');
   return (
-    canInsertRow(model) &&
+    canAddCell(model) &&
     runAlignmentEdit(model, () => insertNativeRow(model), 'insertText')
   );
 }
 
-function canInsertRow(model: _Model): boolean {
-  // Only add a row if the current position is in the top level of a cell
-  // or at the top level of the root (in which case we'll convert to a `lines` environment)
-  const cursor = model.at(model.position);
-  if (
-    !isCellBranch(cursor.parentBranch) &&
-    cursor.parent !== model.root &&
-    model.root.type !== 'root'
-  ) {
-    model.announce('plonk');
-    return false;
-  }
-
-  return true;
+// Match parentArray's existing array and its two conversion sites before
+// recording history. Other nested branches cannot accept a new cell.
+function canAddCell(model: _Model): boolean {
+  const parent = model.at(model.position).parent;
+  return (
+    !!model.parentEnvironment ||
+    parent === model.root ||
+    parent instanceof LeftRightAtom
+  );
 }
 
 function insertNativeRow(model: _Model): void {
@@ -4519,6 +4471,7 @@ export function addRowBefore(model: _Model): boolean {
   const array = structuralArray(model);
   if (array?.isRootPropositionStack) return editRootRow(model, 'before');
   if (array) return editAlignedat(model, 'row-before');
+  if (!canAddCell(model)) return false;
   return runAlignmentEdit(
     model,
     () => addCell(model, 'before row'),
@@ -4542,7 +4495,8 @@ function editColumn(
       'deleteContent'
     );
   }
-  if (array && array.colCount >= array.maxColumns) return false;
+  if (!canAddCell(model) || (array && array.colCount >= array.maxColumns))
+    return false;
   return runAlignmentEdit(
     model,
     () =>

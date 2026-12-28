@@ -211,8 +211,21 @@ export function selectedRows(
 }
 
 export function extendSelectedRows(model: _Model, delta: -1 | 1): boolean {
-  const selection = selectedRows(model);
-  if (!selection) return false;
+  let selection = selectedRows(model);
+  if (!selection) {
+    // Home and Shift+End omit outer blanks and the row's annotation.
+    const context = currentRow(model);
+    const [start, end] = model.selection.ranges[0];
+    if (
+      !context ||
+      model.selectionIsCollapsed ||
+      model.selection.ranges.length !== 1 ||
+      start !== rowEdge(model, 'start') ||
+      end !== rowEdge(model, 'end')
+    )
+      return false;
+    selection = { array: context.array, first: context.row, last: context.row };
+  }
   const { array, first, last } = selection;
   const backward = model.selection.direction === 'backward';
   const anchor = backward ? last : first;

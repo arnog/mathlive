@@ -607,8 +607,8 @@ test('integrity: tall operations get enough space in both annotation blocks', as
   page,
 }) => {
   const block =
-    matrix +
-    String.raw`\qquad\begin{array}{l}\frac{\frac{1}{2}}{\frac{3}{4}}\\\frac{\frac{5}{6}}{\frac{7}{8}}\end{array}`;
+    matrix.replace('2', 'x').replace('4', 'y') +
+    String.raw`\qquad\begin{array}{l}\frac{\frac{1}{2}}{\frac{3}{4}}a\\\frac{\frac{5}{6}}{\frac{7}{8}}b\end{array}`;
   const f = await field(page, block + '\\iff ' + block);
   const boxes = await f.evaluate(async (m: MathfieldElement) => {
     m.style.fontSize = '30px';
@@ -619,7 +619,7 @@ test('integrity: tall operations get enough space in both annotation blocks', as
     const bounds = m.getBoundingClientRect();
     return [...m.shadowRoot!.querySelectorAll('.ML__content span')]
       .filter(
-        (s) => !s.children.length && /^[13458]$/.test(s.textContent ?? '')
+        (s) => !s.children.length && /^[13458xyab]$/.test(s.textContent ?? '')
       )
       .map((s) => {
         const r = s.getBoundingClientRect();
@@ -632,6 +632,17 @@ test('integrity: tall operations get enough space in both annotation blocks', as
         };
       });
   });
+  for (const [cell, label] of [
+    ['x', 'a'],
+    ['y', 'b'],
+  ]) {
+    const cells = boxes.filter((box) => box.label === cell);
+    const labels = boxes.filter((box) => box.label === label);
+    expect(cells).toHaveLength(2);
+    expect(labels).toHaveLength(2);
+    for (const [i, box] of cells.entries())
+      expect(Math.abs(box.bottom - labels[i].bottom)).toBeLessThan(2);
+  }
   const starts = boxes.filter((box) => box.label === '5');
   expect(starts).toHaveLength(2);
   for (const start of starts) {

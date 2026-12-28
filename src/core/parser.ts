@@ -904,7 +904,7 @@ export class Parser {
     let row: Atom[][] = [];
     let done = false;
     let incompleteEnvironment = false;
-    let explicitRowGap = false;
+    let invalidRowGap = false;
     do {
       if (this.end()) {
         this.onError({ code: 'unbalanced-environment', arg: envName });
@@ -934,10 +934,9 @@ export class Parser {
           let gap: Dimension | null = null;
           this.skipWhitespace();
           if (this.match('[')) {
-            explicitRowGap = true;
             gap = this.scanDimen();
             this.skipWhitespace();
-            this.match(']');
+            if (!this.match(']') || !gap) invalidRowGap = true;
           }
 
           rowGaps.push(gap ?? { dimension: 0 });
@@ -987,7 +986,7 @@ export class Parser {
       const pairs = Number(count);
       const code = incompleteEnvironment
         ? 'unbalanced-environment'
-        : args[0] !== null || explicitRowGap
+        : args[0] !== null || invalidRowGap
           ? 'unsupported-alignedat-option'
           : !/^[1-4]$/.test(count) || array.some((r) => r.length > 2 * pairs)
             ? 'invalid-alignedat'

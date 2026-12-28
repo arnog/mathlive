@@ -239,3 +239,13 @@ test.each([
     ).toBe(true);
   }
 );
+
+test('extend the Home to Shift+End math span across annotated and sparse rows', () => {
+  const { model, offset } = setup();
+  for (const row of [0, 1]) {
+    model.position = offset(row, 3, 1);
+    model.setSelection(rowEdge(model, 'start'), rowEdge(model, 'end'));
+    expect(extendSelectedRows(model, 1)).toBe(true);
+    expect(selectedRows(model)).toMatchObject({ first: row, last: row + 1 });
+  }
+});
