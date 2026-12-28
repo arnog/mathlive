@@ -271,7 +271,8 @@ test.each(['plain', 'rich'])(
             getData: () =>
               JSON.stringify(parseLatex(text).map((a) => a.toJson())),
           } as unknown as DataTransfer);
-    for (const veto of [false, true]) {
+    for (const action of ['accept', 'veto', 'move']) {
+      const expected = action === 'accept' ? 'text' : 'math';
       const { model, history } = setup('x');
       model.mathfield.options.experimentalRowContinuation = false;
       model.position = 1;
@@ -280,18 +281,21 @@ test.each(['plain', 'rich'])(
       const modes: string[] = [];
       host.addEventListener('mode-change', (event) => {
         modes.push(model.mode);
-        if (veto) event.preventDefault();
+        if (action === 'veto') event.preventDefault();
+        if (action === 'move') model.position = 0;
       });
       expect(new MathModeEditor().onPaste(model.mathfield, data)).toBe(true);
       expect(model.contentWillChange).toHaveBeenCalledTimes(1);
       expect(model.getValue()).toBe(String.raw`x\text{units}`);
       expect(modes).toEqual(['text']);
-      expect(model.mode).toBe(veto ? 'math' : 'text');
+      expect(model.mode).toBe(expected);
+      if (action === 'move') expect(model.position).toBe(0);
       expect(history.undo()).toBe(true);
       expect(model.getValue()).toBe('x');
       expect(model.mode).toBe('math');
       expect(history.redo()).toBe(true);
-      expect(model.mode).toBe(veto ? 'math' : 'text');
+      expect(model.mode).toBe(expected);
+      if (action === 'move') expect(model.position).toBe(0);
     }
   }
 );

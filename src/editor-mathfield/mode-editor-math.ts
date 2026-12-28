@@ -110,11 +110,16 @@ export class MathModeEditor extends ModeEditor {
 
     // Resolve the caret mode before the transaction snapshots the paste.
     function updatePasteMode(): void {
+      if (!model.selectionIsCollapsed || model.mode === 'text') return;
+      const cursor = model.at(model.position);
+      if (cursor.mode !== 'text' || !model.canChangeMode('text')) return;
+      // The host can move the selection or replace the field during the event.
       if (
+        model.mathfield === mathfield &&
+        mathfield.model === model &&
+        model.root === root &&
         model.selectionIsCollapsed &&
-        model.mode !== 'text' &&
-        model.at(model.position).mode === 'text' &&
-        model.canChangeMode('text')
+        model.at(model.position) === cursor
       )
         model.mode = 'text';
     }
