@@ -254,6 +254,12 @@ export class MathModeEditor extends ModeEditor {
       }
       mathfield.runStructuralTransaction(() => {
         this.insert(model, text, { format, silenceNotifications: true });
+        // The transaction preserves the recorded mode on selection change.
+        if (
+          model.selectionIsCollapsed &&
+          model.at(model.position).mode === 'text'
+        )
+          model.mode = 'text';
       });
       model.contentDidChange({ inputType: 'insertFromPaste', data: text });
       requestUpdate(mathfield);

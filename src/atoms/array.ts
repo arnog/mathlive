@@ -1258,7 +1258,10 @@ export class ArrayAtom extends Atom {
       context.operationRows.get(this) ?? this.renderRows(innerContext);
     const { body, nc } = rows;
     let { totalHeight } = rows;
-    const owner = this.parent?.type === 'leftright' ? this.parent : this;
+    const owner =
+      this.parent?.type === 'leftright' && this.parent.body?.length === 2
+        ? this.parent
+        : this;
     const operations = owner.parent && owner.rightSibling?.rightSibling;
     if (
       operations instanceof ArrayAtom &&

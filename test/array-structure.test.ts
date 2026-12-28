@@ -162,6 +162,7 @@ test.each([
   '\\begin{alignedat}{2}a&=b\\end{matrix}',
   '\\begin{alignedat}a&=b\\end{alignedat}',
   '\\begin{alignedat}{2}a&=b\\\\[2pt c&=d\\end{alignedat}',
+  '\\begin{alignedat}{2}a&=b\\\\[2]c&=d\\end{alignedat}',
   '\\begin{alignedat}{1.5}a&=b\\end{alignedat}',
   '\\begin{alignedat}{99999}a&=b\\end{alignedat}',
 ])('malformed input retains diagnosed recoverable source: %s', (source) => {
@@ -3347,4 +3348,15 @@ test('a refused column inside a fraction preserves redo', () => {
   expect(addColumnAfter(model)).toBe(false);
   expect(history.redo()).toBe(true);
   expect(model.root.body![1].value).toBe('q');
+});
+
+test('cancelling a centered continuation preserves the next proposition gap', () => {
+  const { model, array } = setup(
+    String.raw`\begin{gathered}\begin{alignedat}{1}x&=1\end{alignedat}\\[8pt]z\end{gathered}`
+  );
+  model.position = model.offsetOf(model.atoms.find((a) => a.value === '1')!);
+  expect(continueAlignedRow(model)).toBe(true);
+  expect(centerAlignedContinuation(model)).toBe(true);
+  expect(backspaceAlignedRow(model)).toBe(true);
+  expect(array().rowGaps).toEqual([{ dimension: 8, unit: 'pt' }]);
 });

@@ -2410,12 +2410,6 @@ function centerGeneratedRow(model: _Model, checkOnly = false): boolean {
           afterGap,
           ...gaps.slice(branch[0]),
         ];
-      } else {
-        board.rowGaps = [
-          ...gaps.slice(0, blankRow),
-          { dimension: 0 },
-          ...gaps.slice(blankRow),
-        ];
       }
     }
     model.position = model.offsetOf(board.getCell(blankRow, 0)![0]);

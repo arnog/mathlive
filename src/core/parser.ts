@@ -936,7 +936,12 @@ export class Parser {
           if (this.match('[')) {
             gap = this.scanDimen();
             this.skipWhitespace();
-            if (!this.match(']') || !gap) invalidRowGap = true;
+            if (
+              !this.match(']') ||
+              !gap?.unit ||
+              !Number.isFinite(gap.dimension)
+            )
+              invalidRowGap = true;
           }
 
           rowGaps.push(gap ?? { dimension: 0 });

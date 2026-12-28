@@ -609,7 +609,7 @@ test('integrity: tall operations get enough space in both annotation blocks', as
   const block =
     matrix.replace('2', 'x').replace('4', 'y') +
     String.raw`\qquad\begin{array}{l}\frac{\frac{1}{2}}{\frac{3}{4}}a\\\frac{\frac{5}{6}}{\frac{7}{8}}b\end{array}`;
-  const f = await field(page, block + '\\iff ' + block);
+  const f = await field(page, block + '\\iff \\left(' + block + '\\right)');
   const boxes = await f.evaluate(async (m: MathfieldElement) => {
     m.style.fontSize = '30px';
     await document.fonts.ready;

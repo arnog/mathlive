@@ -260,12 +260,19 @@ test('rich cross-cell paste inserts without erasing unselected math', () => {
   expect(Atom.serialize(board().getCell(0, 1)!, {})).toBe('=1');
 });
 
-test('plain math paste has a single cancellable preflight', () => {
-  const { model } = setup('x');
+test('plain math paste has a single preflight and records the destination mode', () => {
+  const { model, history } = setup('x');
   model.position = 1;
-  expect(new MathModeEditor().onPaste(model.mathfield, '2')).toBe(true);
+  expect(
+    new MathModeEditor().onPaste(model.mathfield, String.raw`\text{units}`)
+  ).toBe(true);
   expect(model.contentWillChange).toHaveBeenCalledTimes(1);
-  expect(model.getValue()).toBe('x2');
+  expect(model.getValue()).toBe(String.raw`x\text{units}`);
+  expect(model.mode).toBe('text');
+  expect(history.undo()).toBe(true);
+  expect(model.mode).toBe('math');
+  expect(history.redo()).toBe(true);
+  expect(model.mode).toBe('text');
 });
 
 test('disabled continuation leaves multiline text paste after qquad native', () => {
