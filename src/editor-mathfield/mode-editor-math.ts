@@ -148,8 +148,10 @@ export class MathModeEditor extends ModeEditor {
           pasted.length === 1 &&
           pasted[0] instanceof ArrayAtom &&
           pasteRows(model, pasted[0])
-        )
-          return updatePasteMode();
+        ) {
+          updatePasteMode();
+          return;
+        }
         if (!model.selectionIsCollapsed)
           model.deleteAtoms(range(model.selection));
         const cursor = model.at(model.position);
