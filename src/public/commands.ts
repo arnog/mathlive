@@ -222,8 +222,9 @@ export interface Commands {
    * @category Array
    */
   centerAlignedContinuation: (model: Model) => boolean;
-  /** Set up to 4096 UTF-16 code units of literal single-line text in an existing alignedat comment group.
-   * Requires a collapsed caret and an empty/text-only final pair; adds no columns.
+  /** Set up to 4096 UTF-16 code units of literal single-line comment text.
+   * Requires a collapsed caret. Supports eligible root expressions, inline row
+   * comments and empty or text-only final alignedat pairs. Adds no columns.
    * Empty text clears this row's comment, preserving the authored pair.
    * @category Array
    */

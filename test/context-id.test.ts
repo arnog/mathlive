@@ -7,8 +7,6 @@ import { parseLatex } from '../src/core/parser';
 import { Atom } from '../src/core/atom-class';
 import { ArrayAtom } from '../src/atoms/array';
 import { fixtures } from './fixtures/native-editing.json';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { randomUUID, createHash } from 'node:crypto';
 const context = (seed: 'random' | number = 'random', overrideID?: string) =>
   new Context({
     from: {
@@ -38,43 +36,6 @@ test('FX04 native comment atoms must have distinct IDs with repeated clock/rando
     ctx = context();
   const firstHTML = first.render(ctx)!.toMarkup();
   const targetHTML = target.render(ctx)!.toMarkup();
-  const dir = process.env.ML_ID_DIAGNOSTIC_DIR;
-  if (dir) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      dir + '/' + randomUUID() + '.json',
-      JSON.stringify(
-        {
-          kind: 'NATIVE_CORE_RENDER_PROBE',
-          browser: 'NOT_RUN',
-          clock: Date.now(),
-          random: Math.random(),
-          productionContextSHA256: createHash('sha256')
-            .update(readFileSync('src/core/context.ts'))
-            .digest('hex'),
-          fixture: 'FX-04',
-          source,
-          first: {
-            id: first.id,
-            value: first.value,
-            branch: first.parentBranch,
-            html: firstHTML,
-          },
-          target: {
-            id: target.id,
-            value: target.value,
-            branch: target.parentBranch,
-            html: targetHTML,
-          },
-          distinctIDs: first.id !== target.id,
-          interpretation:
-            'Allocator/Box mechanism probe; not the historical failing browser observation',
-        },
-        null,
-        2
-      )
-    );
-  }
   expect(root.toJson()).toEqual(before);
   expect(firstHTML).toContain(`data-atom-id="${first.id}"`);
   expect(targetHTML).toContain(`data-atom-id="${target.id}"`);

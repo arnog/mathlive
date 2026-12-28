@@ -60,10 +60,6 @@ test.each([
     const marker = new TextAtom('', '', style),
       source = Atom.serialize([marker], {});
     const fresh = parseLatex(source);
-    console.log(
-      'EMPTY_TEXT_STYLE',
-      JSON.stringify({ style, source, json: fresh.map((a) => a.toJson()) })
-    );
     expect(fresh).toHaveLength(1);
     expect(fresh[0].mode).toBe('text');
     expect(fresh[0].value).toBe('');

@@ -413,7 +413,7 @@ export function hasNativeTabTarget(
       model,
       model.at(model.position),
       (atom) =>
-        eligible(atom) && (atom.type === 'leftright' || atom.type === 'text'),
+        (atom.type === 'leftright' || atom.type === 'text') && eligible(atom),
       dir
     )
   );
@@ -431,7 +431,6 @@ function leapTarget(
 ): Atom | undefined {
   return model.findAtom(
     (atom) =>
-      eligible(atom) &&
       (!model.mathfield.readOnly || isWithinUnlockedPrompt(atom)) &&
       (atom.type === 'placeholder' ||
         atom.type === 'prompt' ||
@@ -440,7 +439,8 @@ function leapTarget(
           ((atom.isFirstSibling && atom.isLastSibling) ||
             (atom.type === 'text' &&
               atom.mode === 'text' &&
-              atom.value === '')))),
+              atom.value === '')))) &&
+      eligible(atom),
     origin,
     dir
   );

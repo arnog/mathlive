@@ -5,7 +5,7 @@ export {
   describeAxisOrder,
   axisOrderBounds,
 } from '../common/continuation-roles';
-const bounds = Object.freeze({ axes: 8, rules: 32 });
+const MAX_AXES = 8;
 export type Family = 'root' | ContinuationFamily | 'unknown' | 'type-arrow';
 export const Control = {
   complete: 'C',
@@ -61,24 +61,21 @@ export type Event = {
 export type Decision = {
   disposition: 'blocked' | 'delegate' | 'model_only';
   reason: string;
-  candidates: { id: string; priority: number; enabled: boolean }[];
   chosen: string | null;
   after: State;
-  native: string;
 };
-export type Rule = {
+type Rule = {
   id: string;
   from: Control[];
   to: Control;
   event: Event['type'];
-  priority: number;
   reason: string;
   guard: (s: State, e: Event) => boolean;
   apply: (s: State, e: Event) => State;
 };
 const generated = (s: State) =>
   s.pending?.origin === 'generated' && s.pending.text === '';
-export const rules: readonly Rule[] = [
+const rules: readonly Rule[] = [
   ...([Control.suggested, Control.cleared] as const).map((control): Rule => ({
     id:
       control === Control.suggested
@@ -87,7 +84,6 @@ export const rules: readonly Rule[] = [
     from: [Control.written],
     to: control,
     event: 'observe-empty',
-    priority: 10,
     reason: 'native empty observation retains generated origin and scoped axis',
     guard: (s, e) =>
       !!s.pending &&
@@ -112,7 +108,6 @@ export const rules: readonly Rule[] = [
     from: [Control.complete],
     to: Control.suggested,
     event: 'continue',
-    priority: 10,
     reason: 'completed eligible row continues active axis',
     guard: (s) => !s.pending,
     apply: (s) => ({
@@ -133,7 +128,6 @@ export const rules: readonly Rule[] = [
     from: [Control.written],
     to: Control.suggested,
     event: 'descend',
-    priority: 10,
     reason:
       'written expression after a generated connector reaches its existing relation',
     guard: (s, e) =>
@@ -158,7 +152,6 @@ export const rules: readonly Rule[] = [
     from: [Control.suggested],
     to: Control.suggested,
     event: 'descend',
-    priority: 10,
     reason: 'existing deeper axis only',
     guard: (s) => generated(s) && s.active + 1 < s.axes.length,
     apply: (s) => ({
@@ -173,7 +166,6 @@ export const rules: readonly Rule[] = [
     from: [Control.suggested],
     to: Control.suggested,
     event: 'ascend',
-    priority: 10,
     reason: 'existing parent axis; root left start',
     guard: (s) => generated(s) && s.active > 0,
     apply: (s) => ({
@@ -188,7 +180,6 @@ export const rules: readonly Rule[] = [
     from: [Control.suggested, Control.cleared],
     to: Control.suggested,
     event: 'center',
-    priority: 10,
     reason: 'retain the current empty row at the mathematical block center',
     guard: (s) => generated(s) && s.active > 0,
     apply: (s) => ({
@@ -203,7 +194,6 @@ export const rules: readonly Rule[] = [
     from: [Control.suggested],
     to: Control.cleared,
     event: 'backspace',
-    priority: 10,
     reason: 'delete prefix without losing axis or row',
     guard: (s) => generated(s) && s.pending!.operator !== null,
     apply: (s) => ({ ...s, pending: { ...s.pending!, operator: null } }),
@@ -213,7 +203,6 @@ export const rules: readonly Rule[] = [
     from: [Control.cleared],
     to: Control.complete,
     event: 'backspace',
-    priority: 10,
     reason: 'restore preceding logical caret',
     guard: (s) => generated(s) && s.pending!.operator === null,
     apply: (s) => ({
@@ -228,7 +217,6 @@ export const rules: readonly Rule[] = [
     from: [Control.suggested],
     to: Control.complete,
     event: 'backspace',
-    priority: 10,
     reason: 'cancel untouched generated root without inventing a prefix',
     guard: (s) =>
       generated(s) && s.active === 0 && s.pending!.operator === null,
@@ -244,7 +232,6 @@ export const rules: readonly Rule[] = [
     from: [Control.suggested, Control.cleared],
     to: Control.suggested,
     event: 'replace',
-    priority: 10,
     reason: 'preserve scoped axis identity and symbol memory',
     guard: (s, e) =>
       generated(s) &&
@@ -263,7 +250,7 @@ export const rules: readonly Rule[] = [
 function valid(s: State): boolean {
   return (
     s.axes.length > 0 &&
-    s.axes.length <= bounds.axes &&
+    s.axes.length <= MAX_AXES &&
     Number.isInteger(s.active) &&
     s.active >= 0 &&
     s.active < s.axes.length &&
@@ -281,115 +268,45 @@ function valid(s: State): boolean {
         s.pending.returnActive < s.axes.length)
   );
 }
-export function decide(
-  before: State,
-  event: Event,
-  table: readonly Rule[] = rules
-): Decision {
-  if (
-    new Set(table.map((r) => r.id)).size !== table.length ||
-    table.length > bounds.rules ||
-    table.some((r) => !Number.isFinite(r.priority))
-  ) {
-    return {
-      disposition: 'blocked',
-      reason: 'invalid-rule-table',
-      candidates: [],
-      chosen: null,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
-  if (!valid(before)) {
-    return {
-      disposition: 'blocked',
-      reason: 'invalid-or-cross-scope-state',
-      candidates: [],
-      chosen: null,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
+
+export function decide(before: State, event: Event): Decision {
+  const reject = (
+    disposition: 'blocked' | 'delegate',
+    reason: string,
+    chosen: string | null = null
+  ): Decision => ({ disposition, reason, chosen, after: before });
+  if (!valid(before)) return reject('blocked', 'invalid-or-cross-scope-state');
   if (
     before.axes.some((a) => a.family === 'unknown' || a.family === 'type-arrow')
-  ) {
-    return {
-      disposition: 'delegate',
-      reason: 'unresolved-axis-family',
-      candidates: [],
-      chosen: null,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
-  if (before.context !== 'eligible') {
-    return {
-      disposition: 'delegate',
-      reason: 'native-context-priority',
-      candidates: [],
-      chosen: null,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
-  const candidates = table.map((r) => ({
-    id: r.id,
-    priority: r.priority,
-    enabled:
-      r.from.includes(before.control) &&
+  )
+    return reject('delegate', 'unresolved-axis-family');
+  if (before.context !== 'eligible')
+    return reject('delegate', 'native-context-priority');
+
+  // Rules are pure and have equal precedence. Never resolve an ambiguous
+  // transition by relying on declaration order.
+  const enabled = rules.filter(
+    (r) =>
       r.event === event.type &&
-      r.guard(structuredClone(before), structuredClone(event)),
-  }));
-  const enabled = candidates
-    .filter((c) => c.enabled)
-    .sort((a, b) => b.priority - a.priority);
-  if (!enabled.length) {
-    return {
-      disposition: 'delegate',
-      reason: 'outside-supported-slice',
-      candidates,
-      chosen: null,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
-  if (enabled.length > 1 && enabled[0].priority === enabled[1].priority) {
-    return {
-      disposition: 'blocked',
-      reason: 'ambiguous-guards',
-      candidates,
-      chosen: null,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
-  const rule = table.find((r) => r.id === enabled[0].id)!;
-  const after = {
-    ...rule.apply(structuredClone(before), structuredClone(event)),
-    control: rule.to,
-  };
+      r.from.includes(before.control) &&
+      r.guard(before, event)
+  );
+  if (!enabled.length) return reject('delegate', 'outside-supported-slice');
+  if (enabled.length !== 1) return reject('blocked', 'ambiguous-guards');
+  const rule = enabled[0];
+  const after = { ...rule.apply(before, event), control: rule.to };
   if (
     !valid(after) ||
     after.axes.length !== before.axes.length ||
     after.axes.some(
       (a, i) => a.id !== before.axes[i].id || a.scope !== before.axes[i].scope
     )
-  ) {
-    return {
-      disposition: 'blocked',
-      reason: 'invalid-model-plan',
-      candidates,
-      chosen: rule.id,
-      after: structuredClone(before),
-      native: 'NOT_RUN',
-    };
-  }
+  )
+    return reject('blocked', 'invalid-model-plan', rule.id);
   return {
     disposition: 'model_only',
     reason: rule.reason,
-    candidates,
     chosen: rule.id,
     after,
-    native: 'NOT_RUN',
   };
 }

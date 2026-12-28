@@ -2011,8 +2011,7 @@ function editFirstOperatorBreak(
       : undefined;
   if (
     join &&
-    (!board ||
-      board.rowCount !== 2 ||
+    (board?.rowCount !== 2 ||
       board.colCount !== 1 ||
       board.superscript ||
       board.subscript ||
@@ -2626,7 +2625,7 @@ function generatedRowPosition(
       ? currentCell.slice(2)
       : undefined;
   if (operand) pending = origin;
-  if (!pending && origin && origin.row === row && origin.col === col) {
+  if (!pending && origin?.row === row && origin.col === col) {
     const current = array.getCell(row, col)!;
     if (current.length === 1) pending = { ...origin, phase: 'empty' };
     else if (

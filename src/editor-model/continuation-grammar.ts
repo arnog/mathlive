@@ -187,6 +187,8 @@ function relationOperand(atom: Atom): boolean {
   );
 }
 
+type CompleteRelation = { left: Atom[]; relation: Atom; right: Atom[] };
+
 /** Expression chains expose only their last relation axis. Every operand
  * remains an actual native subtree; no earlier relation is reordered or copied.
  * The new multi-relation slice is bounded to eight relations / 128 root atoms.
@@ -194,7 +196,7 @@ function relationOperand(atom: Atom): boolean {
 export function completeRelation(
   parts: readonly Atom[],
   allowEmptyOperands = false
-) {
+): CompleteRelation | undefined {
   const relations = outerAtoms(parts).filter(
     (a) => a.type === 'mrel' || isDefinition(a.command ?? '')
   );
@@ -328,10 +330,18 @@ export function quantifiedStatement(parts: readonly Atom[]): boolean {
   );
 }
 
+type NaturalRootPlan = {
+  logical: Atom | undefined;
+  logicals: Atom[];
+  right: CompleteRelation | undefined;
+  activePrefix: Atom;
+  initialCells: (readonly Atom[])[];
+};
+
 export function naturalRootPlan(
   atoms: readonly Atom[],
   { leadingConnector = false, allowEmptyOperands = true } = {}
-) {
+): NaturalRootPlan | undefined {
   if (atoms.length === 1 && isContinuationPrefixJson(atoms[0].toJson()))
     return undefined;
   if (leadingConnector && !isLogicalConnector(atoms[0]?.command)) {

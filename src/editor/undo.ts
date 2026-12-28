@@ -115,8 +115,7 @@ export class UndoManager {
       // A structural command must undo to the actual input, not an older typed row.
       const current = this.stack[this.index];
       if (
-        !current ||
-        current.mode !== before.mode ||
+        current?.mode !== before.mode ||
         JSON.stringify(current.content) !== JSON.stringify(before.content)
       )
         this.snapshot();

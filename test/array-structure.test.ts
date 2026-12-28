@@ -40,6 +40,7 @@ import {
   removeEmptyRowComment,
   preserveEmptyRootCommentContinuation,
 } from '../src/editor-model/array';
+import { hasNativeTabTarget } from '../src/editor-model/commands-move';
 import { validateLatex } from '../src/public/mathlive-ssr';
 import { fixtures } from './fixtures/native-editing.json';
 const latex = (a: Atom) => Atom.serialize([a], { expandMacro: false });
@@ -314,16 +315,6 @@ test('actual rejected ampersand insert preserves source, selection and undo/redo
   expect(history.canUndo()).toBe(false);
   expect(history.canRedo()).toBe(false);
   const rejected = _Mathfield.prototype.insert.call(field, '&');
-  console.log(
-    'AMPERSAND_REJECTION',
-    JSON.stringify({
-      result: rejected,
-      source: latex(array()),
-      selection: model.selection,
-      canUndo: history.canUndo(),
-      canRedo: history.canRedo(),
-    })
-  );
   expect(rejected).toBe(false);
   expect(latex(array())).toBe(before);
   expect(model.selection).toEqual(selection);
@@ -3325,4 +3316,21 @@ test('a blocked rule cannot center a row even if it reports its chosen rule', ()
   } finally {
     spy.mockRestore();
   }
+});
+
+test('Tab skips comment characters that cannot be native leap targets', () => {
+  const row = 'x&=2&&\\qquad\\text{' + 'a'.repeat(80) + '}';
+  const { model, array } = setup(
+    '\\begin{alignedat}{2}' +
+      Array(100).fill(row).join('\\\\') +
+      '\\end{alignedat}'
+  );
+  model.position = model.offsetOf(array().getCell(0, 1)![2]);
+  let textVisits = 0;
+  const target = hasNativeTabTarget(model, 'forward', (atom) => {
+    if (atom.mode === 'text') textVisits++;
+    return atom.type !== 'first' && atom.mode !== 'text';
+  });
+  expect(target).toBe(false);
+  expect(textVisits).toBe(0);
 });
