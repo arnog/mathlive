@@ -1,6 +1,7 @@
 import {
   hasCompleteOperand,
   hasTextPredicate,
+  quantifiedStatement,
   hasIndependentRelation,
   completeRelation,
   isWholeRootExpression,
@@ -757,7 +758,7 @@ function alignedStep(
   const rhs = cell.slice(2);
   const logical = isLogicalConnector(prefix.command);
   const relation = logical ? completeRelation(rhs) : undefined;
-  if (logical && hasTextPredicate(rhs))
+  if (logical && (hasTextPredicate(rhs) || quantifiedStatement(rhs)))
     return { step: col, prefix, relation: undefined };
   const predicate = relation || (logical && isMembership(rhs));
   if (

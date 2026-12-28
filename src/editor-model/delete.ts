@@ -969,6 +969,11 @@ function deleteRow(
   // but in some cases (e.g. `align`) there could be more than one column
   if (atom.rows[row].length > 1) return false;
 
+  // A row join requires a destination. Consume the key at either outer
+  // boundary before removing the source row.
+  if (direction === 'forward' ? row === atom.rowCount - 1 : row === 0)
+    return true;
+
   // Capture the content of the current cell
   const content = atom.getCell(row, 0);
   if (!content) return false;

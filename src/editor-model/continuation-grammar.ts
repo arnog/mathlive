@@ -150,9 +150,21 @@ export function hasIndependentRelation(parts: readonly Atom[]): boolean {
       ? items.flatMap((a) => (a.type === 'group' ? ungroup(a.body ?? []) : [a]))
       : items;
   }
-  const atoms = outerAtoms(ungroup(parts)).filter(
+  const content = ungroup(parts).filter(
     (a) => a.type !== 'first' && a.type !== 'spacing'
   );
+  // Only unwrap a fence enclosing the entire row. In f(y=2) the
+  // parenthesized argument still belongs to the function.
+  if (content.length === 1 && content[0].type === 'leftright')
+    return hasIndependentRelation(content[0].body ?? []);
+  const atoms = outerAtoms(content);
+  if (
+    content[0]?.type === 'mopen' &&
+    atoms.length === 1 &&
+    atoms[0] === content[content.length - 1] &&
+    atoms[0].type === 'mclose'
+  )
+    return hasIndependentRelation(content.slice(1, -1));
   const relation = (a: Atom) =>
     a.type === 'mrel' ||
     isDefinition(a.command) ||
@@ -304,7 +316,7 @@ export function hasTextPredicate(parts: readonly Atom[]): boolean {
 
 // A quantified domain and the statement after its comma belong to the
 // same proposition. The membership sign is not a continuation axis.
-function quantifiedStatement(parts: readonly Atom[]): boolean {
+export function quantifiedStatement(parts: readonly Atom[]): boolean {
   if (!['\\forall', '\\exists'].includes(parts[0]?.command ?? '')) return false;
   const comma = outerAtoms(parts).find(
     (a) => a.type === 'mpunct' && a.value === ','

@@ -15,6 +15,7 @@ import {
 import { completeRelation } from '../editor-model/continuation-grammar';
 import { makeEnvironment } from '../latex-commands/environments';
 import { MAX_LATEX_INPUT_LENGTH } from '../core/latex-limits';
+import { selectedRows } from '../editor-model/row-navigation';
 import { ArrayAtom } from '../atoms/array';
 import { LeftRightAtom } from '../atoms/leftright';
 
@@ -28,6 +29,39 @@ import {
 
 import { _Mathfield } from './mathfield-private';
 import { ModeEditor } from './mode-editor';
+
+// Invert rowSlice for a matching whole-row selection. Keep the outer
+// boundaries of the selection and copy only internal row separators.
+function pasteRows(model: _Model, source: ArrayAtom): boolean {
+  const target = selectedRows(model);
+  if (!target) return false;
+  const { array, first, last } = target;
+  if (
+    source.environmentName !== array.environmentName ||
+    source.rowCount !== last - first + 1 ||
+    source.colCount !== array.colCount ||
+    JSON.stringify(source.colFormat) !== JSON.stringify(array.colFormat)
+  )
+    return false;
+
+  const gaps = [...array.rowGaps];
+  for (let r = first; r <= last; r++) {
+    for (let c = 0; c < array.colCount; c++)
+      array.setCell(r, c, source.getCell(r - first, c)!);
+    if (r < last) gaps[r] = source.rowGaps[r - first];
+  }
+  array.rowGaps = gaps;
+  array.rowLines = [
+    ...array.rowLines.filter((line) => line <= first),
+    ...source.rowLines
+      .filter((line) => line > 0 && line < source.rowCount)
+      .map((line) => first + line),
+    ...array.rowLines.filter((line) => line > last),
+  ];
+  const end = array.getCell(last, array.colCount - 1)!;
+  model.position = model.offsetOf(end[end.length - 1]);
+  return true;
+}
 
 // Reuse native parsing and the continuation grammar for complete lines.
 // Leave explicit LaTeX, nested destinations and ambiguous input to normal paste.
@@ -99,6 +133,12 @@ export class MathModeEditor extends ModeEditor {
         if (atom instanceof ArrayAtom) atom.generatedContinuation = undefined;
       const pasted = atoms;
       mathfield.runStructuralTransaction(() => {
+        if (
+          pasted.length === 1 &&
+          pasted[0] instanceof ArrayAtom &&
+          pasteRows(model, pasted[0])
+        )
+          return;
         if (!model.selectionIsCollapsed)
           model.deleteAtoms(range(model.selection));
         const cursor = model.at(model.position);

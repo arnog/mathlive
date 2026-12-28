@@ -836,6 +836,8 @@ test('scope: veto and selection change cannot redirect Backspace into a nested d
 });
 
 for (const [source, pos] of [
+  [aligned(String.raw`x&=1\\(y=2)&`, 1), 5],
+  [aligned(String.raw`x&=1\\\left(y=2\right)&`, 1), 5],
   [aligned(String.raw`x&=1\\{y=2}&`, 1), 5],
   [String.raw`\begin{gathered}x=1\\{{y=2}}\end{gathered}`, 4],
 ] as const)
@@ -1032,3 +1034,62 @@ test('cancelling a logical step after text restores math mode and one undo step'
   await keys(page, 'Enter');
   expect((await read())[0]).toContain('alignedat');
 });
+
+test('Delete at the end of the last row preserves the rest of the derivation', async ({
+  page,
+}) => {
+  const f = await field(page, '');
+  await page.keyboard.type('x=1iffy=2');
+  const read = () => f.evaluate((m: MathfieldElement) => m.value);
+  await keys(
+    page,
+    'Control+Home',
+    'ArrowRight',
+    'ArrowRight',
+    'ArrowRight',
+    'Enter'
+  );
+  const split = await read();
+  expect(split).toContain('gathered');
+  await keys(page, 'End', 'Delete');
+  const after = await read();
+  expect(after).toBe(split);
+  expect(after).toContain('y=2');
+});
+
+test('continue a quantified statement in an imported logical step', async ({
+  page,
+}) => {
+  const f = await field(
+    page,
+    aligned(String.raw`x=1&\iff\forall x\in R,f(x)=C`, 1)
+  );
+  await keys(page, 'ArrowLeft', 'Enter');
+  expect(
+    (await f.evaluate((m: MathfieldElement) => m.value)).match(/\\iff/g)
+  ).toHaveLength(2);
+});
+
+for (const source of [
+  String.raw`\begin{gathered}x=1\\y=2\end{gathered}`,
+  aligned(String.raw`x&=1\\y&=2`, 1),
+])
+  test('paste whole rows without nesting ' + source, async ({ page }) => {
+    const f = await field(page, source, 2);
+    const read = () =>
+      f.evaluate((m: MathfieldElement) => m.value.replace(/\s/g, ''));
+    await f.evaluate((m: MathfieldElement) => m.executeCommand('selectRow'));
+    await keys(page, 'Control+c', 'Control+v');
+    expect(await read()).toBe(source);
+    await f.evaluate((m: MathfieldElement) => {
+      m.position = m.lastOffset - 1;
+      m.executeCommand('selectRow');
+    });
+    await keys(page, 'Control+v');
+    const replaced = source.replace('y', 'x').replace('2', '1');
+    expect(await read()).toBe(replaced);
+    await keys(page, 'Control+z');
+    expect(await read()).toBe(source);
+    await keys(page, 'Control+y');
+    expect(await read()).toBe(replaced);
+  });
