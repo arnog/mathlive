@@ -1303,9 +1303,8 @@ function editRootRow(
     model,
     () => {
       const target = operation === 'after' ? row + 1 : row;
-      if (operation === 'remove') {
-        array.removeRow(row);
-      } else if (operation === 'clear') array.setCell(row, 0, []);
+      if (operation === 'remove') array.removeRow(row);
+      else if (operation === 'clear') array.setCell(row, 0, []);
       else {
         if (operation === 'before') array.addRowBefore(row);
         else array.addRowAfter(row);
@@ -3094,9 +3093,8 @@ function editGeneratedRow(
             model.root.removeBranch('body');
             model.root.body = original;
           }
-        } else {
-          array.removeRow(row);
-        }
+        } else array.removeRow(row);
+
         if (commentAtom && caret && isRowCommentAtom(commentAtom)) {
           model.mode = caret.mode;
           model.position = model.offsetOf(commentAtom);

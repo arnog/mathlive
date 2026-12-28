@@ -1649,12 +1649,13 @@ export class ArrayAtom extends Atom {
     this.rebaseRowOrigins(row, false);
     // A gap after row i belongs to the same boundary as rule i + 1.
     const gap = Math.max(0, row - 1);
-    if (gap < this.rowGaps.length)
+    if (gap < this.rowGaps.length) {
       this.rowGaps = [
         ...this.rowGaps.slice(0, gap),
         { dimension: 0 },
         ...this.rowGaps.slice(gap),
       ];
+    }
     this.rowLines = this.rowLines.map((i) => (i >= row ? i + 1 : i));
     console.assert(this.type === 'array' && Array.isArray(this._rows));
 
@@ -1680,11 +1681,12 @@ export class ArrayAtom extends Atom {
     this.invalidateContinuation(false);
     this.rebaseRowOrigins(row, true);
     const gap = Math.max(0, row - 1);
-    if (gap < this.rowGaps.length)
+    if (gap < this.rowGaps.length) {
       this.rowGaps = [
         ...this.rowGaps.slice(0, gap),
         ...this.rowGaps.slice(gap + 1),
       ];
+    }
     this.rowLines = this.rowLines
       .filter((i) => i !== row && !(row === 0 && i === 1))
       .map((i) => (i > row ? i - 1 : i));
