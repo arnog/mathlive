@@ -260,20 +260,41 @@ test('rich cross-cell paste inserts without erasing unselected math', () => {
   expect(Atom.serialize(board().getCell(0, 1)!, {})).toBe('=1');
 });
 
-test('plain math paste has a single preflight and records the destination mode', () => {
-  const { model, history } = setup('x');
-  model.position = 1;
-  expect(
-    new MathModeEditor().onPaste(model.mathfield, String.raw`\text{units}`)
-  ).toBe(true);
-  expect(model.contentWillChange).toHaveBeenCalledTimes(1);
-  expect(model.getValue()).toBe(String.raw`x\text{units}`);
-  expect(model.mode).toBe('text');
-  expect(history.undo()).toBe(true);
-  expect(model.mode).toBe('math');
-  expect(history.redo()).toBe(true);
-  expect(model.mode).toBe('text');
-});
+test.each(['plain', 'rich'])(
+  '%s paste respects a mode veto and records the accepted mode once',
+  (format) => {
+    const text = String.raw`\text{units}`;
+    const data =
+      format === 'plain'
+        ? text
+        : ({
+            getData: () =>
+              JSON.stringify(parseLatex(text).map((a) => a.toJson())),
+          } as unknown as DataTransfer);
+    for (const veto of [false, true]) {
+      const { model, history } = setup('x');
+      model.mathfield.options.experimentalRowContinuation = false;
+      model.position = 1;
+      const host = new EventTarget();
+      Object.defineProperty(model.mathfield, 'host', { value: host });
+      const modes: string[] = [];
+      host.addEventListener('mode-change', (event) => {
+        modes.push(model.mode);
+        if (veto) event.preventDefault();
+      });
+      expect(new MathModeEditor().onPaste(model.mathfield, data)).toBe(true);
+      expect(model.contentWillChange).toHaveBeenCalledTimes(1);
+      expect(model.getValue()).toBe(String.raw`x\text{units}`);
+      expect(modes).toEqual(['text']);
+      expect(model.mode).toBe(veto ? 'math' : 'text');
+      expect(history.undo()).toBe(true);
+      expect(model.getValue()).toBe('x');
+      expect(model.mode).toBe('math');
+      expect(history.redo()).toBe(true);
+      expect(model.mode).toBe(veto ? 'math' : 'text');
+    }
+  }
+);
 
 test('disabled continuation leaves multiline text paste after qquad native', () => {
   const { model } = setup(String.raw`x=1\qquad\text{Units}`);

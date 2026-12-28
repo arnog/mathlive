@@ -875,6 +875,25 @@ export class _Model implements Model {
     }
   }
 
+  // Expose the proposed mode to the host without recording a second edit.
+  canChangeMode(mode: ParseMode): boolean {
+    const { host } = this.mathfield;
+    if (!host) return true;
+    const previous = this.mode;
+    this.mode = mode;
+    try {
+      return host.dispatchEvent(
+        new Event('mode-change', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        })
+      );
+    } finally {
+      this.mode = previous;
+    }
+  }
+
   // A beforeinput listener can replace the content, move the target, change
   // editing policy or dispose the field. Never apply a stale edit afterwards.
   canApplyEdit(options: ContentChangeOptions): boolean {

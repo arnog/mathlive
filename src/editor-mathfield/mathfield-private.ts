@@ -1322,33 +1322,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
 
     const { model } = this;
 
-    //
-    // 1. Confirm that the mode change is allowed
-    //
-    // Dispatch event with the option of canceling.
-    // Set the mode to the requested mode so the event handler can inspect it.
-    const previousMode = model.mode;
-    model.mode = mode;
-    if (
-      this.host &&
-      !this.host.dispatchEvent(
-        new Event('mode-change', {
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        })
-      )
-    ) {
-      model.mode = previousMode;
-      return;
-    }
+    if (!model.canChangeMode(mode)) return;
 
-    // Restore to the current mode
-    model.mode = previousMode;
-
-    //
-    // 2. Perform the mode change, accounting for selection and prefix/suffix
-    //
     model.deferNotifications(
       {
         content: Boolean(suffix) || Boolean(prefix),

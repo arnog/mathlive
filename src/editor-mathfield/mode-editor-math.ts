@@ -108,6 +108,17 @@ export class MathModeEditor extends ModeEditor {
     )
       return false;
 
+    // Resolve the caret mode before the transaction snapshots the paste.
+    function updatePasteMode(): void {
+      if (
+        model.selectionIsCollapsed &&
+        model.mode !== 'text' &&
+        model.at(model.position).mode === 'text' &&
+        model.canChangeMode('text')
+      )
+        model.mode = 'text';
+    }
+
     let text = '';
     let format: 'auto' | OutputFormat = 'auto';
 
@@ -138,7 +149,7 @@ export class MathModeEditor extends ModeEditor {
           pasted[0] instanceof ArrayAtom &&
           pasteRows(model, pasted[0])
         )
-          return;
+          return updatePasteMode();
         if (!model.selectionIsCollapsed)
           model.deleteAtoms(range(model.selection));
         const cursor = model.at(model.position);
@@ -198,6 +209,7 @@ export class MathModeEditor extends ModeEditor {
         }
 
         model.position = model.offsetOf(pasted[pasted.length - 1]);
+        updatePasteMode();
       });
       model.contentDidChange({ inputType: 'insertFromPaste' });
       requestUpdate(mathfield);
@@ -254,12 +266,7 @@ export class MathModeEditor extends ModeEditor {
       }
       mathfield.runStructuralTransaction(() => {
         this.insert(model, text, { format, silenceNotifications: true });
-        // The transaction preserves the recorded mode on selection change.
-        if (
-          model.selectionIsCollapsed &&
-          model.at(model.position).mode === 'text'
-        )
-          model.mode = 'text';
+        updatePasteMode();
       });
       model.contentDidChange({ inputType: 'insertFromPaste', data: text });
       requestUpdate(mathfield);
