@@ -741,6 +741,7 @@ export class _Model implements Model {
     options: {
       content?: boolean;
       selection?: boolean;
+      preserveMode?: boolean;
       type?: ContentChangeType;
       data?: string;
     },
@@ -765,7 +766,8 @@ export class _Model implements Model {
       oldAnchor !== this._anchor ||
       oldPosition !== this._position ||
       compareSelection(this._selection, oldSelection) === 'different';
-    if (options.selection && selectionChanged) this.selectionDidChange();
+    if (options.selection && selectionChanged)
+      this.selectionDidChange(options.preserveMode);
 
     // Notify of content change, if requested
     const contentChanged = this.root.changeCounter !== previousCounter;
@@ -930,7 +932,7 @@ export class _Model implements Model {
     this.silenceNotifications = save;
   }
 
-  selectionDidChange(restoringHistory = false): void {
+  selectionDidChange(preserveMode = false): void {
     // The mathfield could be undefined if the mathfield was disposed
     // while the selection was changing
     if (!this.mathfield) return;
@@ -938,7 +940,7 @@ export class _Model implements Model {
     const save = this.silenceNotifications;
     if (!save) {
       this.silenceNotifications = true;
-      this.mathfield.onSelectionDidChange(restoringHistory);
+      this.mathfield.onSelectionDidChange(preserveMode);
     }
 
     this.silenceNotifications = save;

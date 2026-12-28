@@ -1011,3 +1011,24 @@ test('mixed logical steps preserve explicit spacing and respect disabled row key
     }
   }
 });
+
+test('cancelling a logical step after text restores math mode and one undo step', async ({
+  page,
+}) => {
+  const f = await field(page, String.raw`x=1\iff f\text{ constante}`);
+  const read = () =>
+    f.evaluate((m: MathfieldElement) => [m.value, m.selection, m.mode]);
+  const before = await read();
+  expect(before[2]).toBe('math');
+  await keys(page, 'Enter', 'Backspace');
+  const empty = await read();
+  expect(empty[0]).toContain('alignedat');
+  await keys(page, 'Backspace');
+  expect(await read()).toEqual(before);
+  await keys(page, 'Control+z');
+  expect(await read()).toEqual(empty);
+  await keys(page, 'Control+y');
+  expect(await read()).toEqual(before);
+  await keys(page, 'Enter');
+  expect((await read())[0]).toContain('alignedat');
+});

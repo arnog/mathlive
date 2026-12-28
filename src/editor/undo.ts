@@ -121,11 +121,16 @@ export class UndoManager {
       )
         this.snapshot();
       this.stopCoalescing(this.model.selection);
-      this.model.deferNotifications({ selection: true }, () => {
-        edit();
-        snapshot();
-        committed = true;
-      });
+      // The transaction records the destination mode. Inferring it again
+      // from the preceding glyph can create an extra undo entry after text.
+      this.model.deferNotifications(
+        { selection: true, preserveMode: true },
+        () => {
+          edit();
+          snapshot();
+          committed = true;
+        }
+      );
     } catch (error) {
       // A post-commit observer may itself edit the field. Do not overwrite it.
       if (!committed) {
