@@ -1006,6 +1006,13 @@ test('German Mac layout: the ^ dead key followed by 2 is a superscript (#2529)',
 }) => {
   test.skip(browserName !== 'chromium', 'needs the DevTools protocol');
 
+  // Playwright Chromium can report Windows even on macOS. MathLive
+  // registers only the host platform's layouts when the module loads.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgentData', {
+      value: { platform: 'macOS' },
+    });
+  });
   await page.goto('/dist/playwright-test-page/');
   const cdp = await page.context().newCDPSession(page);
   // Focus after attaching the session, or its first keystrokes miss the field
@@ -1031,9 +1038,11 @@ test('German Mac layout: the ^ dead key followed by 2 is a superscript (#2529)',
   await cdp.send('Input.dispatchKeyEvent', {
     type: 'keyDown',
     key: 'Dead',
-    code: 'Backquote',
+    code: 'IntlBackslash',
     windowsVirtualKeyCode: 229,
   });
+  // A dead key must leave the field untouched until composition commits.
+  await expect(page.locator('#mf-1')).toHaveJSProperty('value', 'xyzü');
   await cdp.send('Input.imeSetComposition', {
     text: '^',
     selectionStart: 1,
@@ -1042,7 +1051,7 @@ test('German Mac layout: the ^ dead key followed by 2 is a superscript (#2529)',
   await cdp.send('Input.dispatchKeyEvent', {
     type: 'keyUp',
     key: 'Dead',
-    code: 'Backquote',
+    code: 'IntlBackslash',
   });
   await cdp.send('Input.dispatchKeyEvent', {
     type: 'keyDown',
