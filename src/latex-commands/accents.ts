@@ -241,7 +241,10 @@ defineFunction('=', '{:string}', {
     }),
 });
 
+// In math mode, `\~` is the `~` symbol (see symbols.ts), as `\tilde` is the
+// math accent
 defineFunction('~', '{:string}', {
+  ifMode: 'text',
   createAtom: (options) =>
     new Atom({
       type: 'mord',
@@ -251,8 +254,8 @@ defineFunction('~', '{:string}', {
       value: options.args![0]
         ? ({ n: 'ñ', N: 'Ñ', a: 'ã', o: 'õ', A: 'Ã', O: 'Õ' }[
             options.args![0] as string
-          ] ?? '\u00B4')
-        : '\u00B4',
+          ] ?? '~')
+        : '~',
     }),
 });
 

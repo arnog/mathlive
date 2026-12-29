@@ -858,13 +858,11 @@ export function getDefinition(
 
   if (token.startsWith('\\')) {
     // This could be a function or a token
-    info = LATEX_COMMANDS[token];
-    if (info) {
-      if (!info.ifMode || info.ifMode === parseMode) return info;
-      return null;
-    }
+    const command = LATEX_COMMANDS[token];
+    if (command && (!command.ifMode || command.ifMode === parseMode))
+      return command;
 
-    // It wasn't a function, maybe it's a token?
+    // It wasn't a function in this mode, maybe it's a token?
     if (parseMode === 'math') info = MATH_SYMBOLS[token];
     else if (TEXT_SYMBOLS[token]) {
       info = {
