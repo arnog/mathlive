@@ -876,7 +876,20 @@ export class Parser {
 
     // The \begin command is immediately followed by the environment
     // name, as a string argument
-    const envName = this.scanArgument('string') as Environment;
+    let invalidTag = false;
+    const scanName = () => {
+      const first = this.index;
+      const name = this.scanArgument('string') as Environment;
+      // String arguments can skip unparsed tokens up to the closing brace.
+      if (
+        name === 'alignedat' &&
+        tokensToString(this.tokens.slice(first, this.index)).trim() !==
+          '{alignedat}'
+      )
+        invalidTag = true;
+      return name;
+    };
+    const envName = scanName();
     if (!envName) return null;
     const def = getEnvironmentDefinition(envName);
     if (!def) {
@@ -922,9 +935,7 @@ export class Parser {
       }
 
       if (!done && this.match('\\end')) {
-        closed =
-          this.scanArgument('string') === envName &&
-          (envName !== 'alignedat' || this.tokens[this.index - 1] === '<}>');
+        closed = scanName() === envName && !invalidTag;
         if (!closed) {
           this.onError({
             code: 'unbalanced-environment',

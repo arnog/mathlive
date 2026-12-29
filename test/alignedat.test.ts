@@ -1,3 +1,8 @@
+import { getDefaultContext } from '../src/core/context-utils';
+import {
+  getMacroDefinition,
+  normalizeMacroDictionary,
+} from '../src/latex-commands/definitions-utils';
 import { ArrayAtom } from '../src/atoms/array';
 import { fromJson } from '../src/core/atom';
 import { Atom } from '../src/core/atom-class';
@@ -87,4 +92,22 @@ test('small row gaps serialize as decimal dimensions', () => {
   const latex = serialize(parseLatex(source));
   expect(validateLatex(latex)).toEqual([]);
   expect((parseLatex(latex)[0] as ArrayAtom).rowGaps[0].dimension).toBe(1e-7);
+});
+
+test.each([
+  String.raw`\begin{alignedat]junk}{1}x&=1\end{alignedat}`,
+  String.raw`\begin{alignedat}{1}x&=1\end{alignedat]junk}`,
+])('preserve a malformed environment tag in %s', (source) => {
+  expect(validateLatex(source).length).toBeGreaterThan(0);
+  expect(serialize(parseLatex(source + 'y'))).toBe(source + 'y');
+});
+
+test('a macro expanding to an interval cannot turn into a row gap', () => {
+  const context = getDefaultContext();
+  const macros = normalizeMacroDictionary({ interval: '[2,3]' });
+  context.getMacro = (token) => getMacroDefinition(token, macros);
+  const source = String.raw`\begin{alignedat}{1}a&=1\\\interval&b\end{alignedat}`;
+  const latex = serialize(parseLatex(source, { context }));
+  expect(validateLatex(latex)).toEqual([]);
+  expect(cells(parseLatex(latex)[0] as ArrayAtom)[1]).toEqual(['[2,3]', 'b']);
 });
