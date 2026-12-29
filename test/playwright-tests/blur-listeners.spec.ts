@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// A blur arms "restore the focus when the window regains it" with `focusin`
+// A native blur arms "restore the focus when the window regains it" with `focusin`
 // and `click` listeners on the document. Those listeners keep the mathfield
 // alive, so they must go away once the restore is cancelled or the mathfield
 // is removed.
@@ -59,7 +59,7 @@ test('moving the focus through mathfields leaves one restore armed', async ({
       // Let the focus settle: the keyboard sink is focused after a short delay
       await wait(150);
     }
-    fields[fields.length - 1].blur();
+    (fields[fields.length - 1].shadowRoot!.activeElement as HTMLElement).blur();
   });
   // Each focus cancelled the restore of the field before it: only the last
   // blur is armed, with a `focusin` and a `click` listener
@@ -72,13 +72,27 @@ test('moving the focus through mathfields leaves one restore armed', async ({
   expect(await armedListeners(page)).toBe(0);
 });
 
+test('explicit blur cancels a pending native restore', async ({ page }) => {
+  const field = page.locator('#mf-1');
+  await field.focus();
+  await expect
+    .poll(() => field.evaluate((mf) => !!mf.shadowRoot?.activeElement))
+    .toBe(true);
+  await field.evaluate((mf) =>
+    (mf.shadowRoot!.activeElement as HTMLElement).blur()
+  );
+  expect(await armedListeners(page)).toBe(2);
+  await field.evaluate((mf) => mf.blur());
+  expect(await armedListeners(page)).toBe(0);
+});
+
 test('a click cancels the restore', async ({ page }) => {
   await page.evaluate(async () => {
     const mf = document.createElement('math-field');
     document.body.appendChild(mf);
     mf.focus();
     await new Promise((r) => setTimeout(r, 150));
-    mf.blur();
+    (mf.shadowRoot!.activeElement as HTMLElement).blur();
   });
   expect(await armedListeners(page)).toBe(2);
   await page.evaluate(() => document.body.click());
@@ -114,7 +128,7 @@ test('blurring a mathfield again replaces its restore', async ({ page }) => {
     for (let i = 0; i < 3; i += 1) {
       mf.focus();
       await wait(150);
-      mf.blur();
+      (mf.shadowRoot!.activeElement as HTMLElement).blur();
     }
   });
   expect(await armedListeners(page)).toBe(2);
