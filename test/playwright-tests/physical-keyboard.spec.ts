@@ -15,6 +15,32 @@ test('numpad plus and minus trigger the plus-minus shortcut', async ({
   await expect(field).toHaveJSProperty('value', String.raw`\pm`);
 });
 
+test('Backspace exits an editable operator name (#3128)', async ({ page }) => {
+  await page.goto('/dist/playwright-test-page/');
+  const field = page.locator('#mf-1');
+  const original = '\\cos(x)\\operatorname{sin}(x)';
+  await field.focus();
+  await field.evaluate((mf: MathfieldElement, latex) => {
+    mf.value = latex;
+    mf.position = 4;
+  }, original);
+  await page.keyboard.press('ArrowRight');
+  await expect(field).toHaveJSProperty('position', 5);
+  await page.keyboard.press('Backspace');
+  await expect(field).toHaveJSProperty('position', 4);
+  await expect(field).toHaveJSProperty('value', original);
+
+  // The preceding character is a smart fence. Deleting its right
+  // delimiter leaves an invisible delimiter until the next edit.
+  await page.keyboard.press('Backspace');
+  await expect(field).toHaveJSProperty(
+    'value',
+    '\\cos(x.\\operatorname{sin}(x)'
+  );
+  await field.evaluate((mf: MathfieldElement) => mf.executeCommand('undo'));
+  await expect(field).toHaveJSProperty('value', original);
+});
+
 test('default space bar', async ({ page }) => {
   await page.goto('/dist/playwright-test-page/');
 

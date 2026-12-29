@@ -272,6 +272,13 @@ function onDelete(
     return true;
   }
 
+  // Backspace at the start of an editable operator name exits its body.
+  // Leave the name intact, including any limits attached to the operator.
+  if (atom.type === 'mop' && branch === 'body' && direction === 'backward') {
+    model.position = model.offsetOf(atom.leftSibling);
+    return true;
+  }
+
   if (
     atom.type === 'extensible-symbol' ||
     atom.type === 'subsup' ||
