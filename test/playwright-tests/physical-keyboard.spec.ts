@@ -739,6 +739,28 @@ test('issue #2733: inline shortcut buffer should flush when field becomes empty'
   expect(latex).toBe('x');
 });
 
+test('issue #3151: a shortcut deleted with backspace does not come back', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  // Type '2>=' which triggers the '>=' -> '\ge' shortcut
+  await page.locator('#mf-1').pressSequentially('2>=');
+
+  // Delete the '\ge', leaving the field not empty
+  await page.locator('#mf-1').press('Backspace');
+
+  // Type '=' once more
+  await page.locator('#mf-1').press('=');
+
+  const latex = await page
+    .locator('#mf-1')
+    .evaluate((mfe: MathfieldElement) => mfe.value);
+
+  // Should be '2=', not '2\ge'
+  expect(latex).toBe('2=');
+});
+
 test('backspace should not trap caret in empty latex group', async ({
   page,
 }) => {
