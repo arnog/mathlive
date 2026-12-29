@@ -807,21 +807,17 @@ function atomToMathML(atom: Atom, options: { generateID?: boolean }): string {
           '</mo>';
       }
 
-      if (genfracAtom.hasBarLine) {
-        const thickness = genfracAtom.barThickness;
-        if (thickness && 'dimension' in thickness)
-          result += `<mfrac linethickness="${serializeLatexValue(thickness)}">`;
-        else result += '<mfrac>';
-        result += toMathML(atom.above, options) || '<mi>&nbsp;</mi>';
-        result += toMathML(atom.below, options) || '<mi>&nbsp;</mi>';
-        result += '</mfrac>';
-      } else {
-        // No bar line, i.e. \choose, etc...
-        result += '<mtable' + makeID(atom.id, options) + '>';
-        result += '<mtr>' + toMathML(atom.above, options) + '</mtr>';
-        result += '<mtr>' + toMathML(atom.below, options) + '</mtr>';
-        result += '</mtable>';
-      }
+      const thickness = genfracAtom.barThickness;
+      if (!genfracAtom.hasBarLine)
+        result += `<mfrac${makeID(atom.id, options)} linethickness="0">`;
+      else if (thickness && 'dimension' in thickness)
+        result += `<mfrac linethickness="${serializeLatexValue(thickness)}">`;
+      else result += '<mfrac>';
+
+      const emptyOperand = '<mi>&#160;</mi>';
+      result += toMathML(atom.above, options) || emptyOperand;
+      result += toMathML(atom.below, options) || emptyOperand;
+      result += '</mfrac>';
 
       if (genfracAtom.rightDelim && genfracAtom.rightDelim !== '.') {
         result +=

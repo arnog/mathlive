@@ -1,4 +1,5 @@
 import {
+  convertLatexToMathMl,
   convertLatexToMarkup,
   validateLatex,
 } from '../src/public/mathlive-ssr';
@@ -81,6 +82,42 @@ describe('FRACTIONS', function () {
     '\\genfrac{\\lbrace}{.}{}{3}{a}{b}',
   ])('%#/ %s renders correctly', (x) => {
     expect(markupAndError(x)).toMatchSnapshot();
+  });
+});
+
+describe('FRACTIONS IN MATHML', () => {
+  test.each([
+    String.raw`\binom{n}{k}`,
+    String.raw`\dbinom{n}{k}`,
+    String.raw`\tbinom{n}{k}`,
+    String.raw`{n\choose k}`,
+    String.raw`\genfrac{(}{)}{0pt}{}{n}{k}`,
+  ])('%s exports a barless fraction between parentheses', (latex) => {
+    expect(convertLatexToMathMl(latex)).toContain(
+      '<mo>(</mo><mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac><mo>)</mo>'
+    );
+  });
+
+  test('groups both multi-atom arguments', () => {
+    expect(convertLatexToMathMl(String.raw`\binom{n+1}{k+1}`)).toContain(
+      '<mfrac linethickness="0"><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow>' +
+        '<mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></mfrac>'
+    );
+  });
+
+  test('exports a placeholder for each empty argument', () => {
+    expect(convertLatexToMathMl(String.raw`\binom{}{}`)).toContain(
+      '<mfrac linethickness="0"><mi>&#160;</mi><mi>&#160;</mi></mfrac>'
+    );
+  });
+
+  test('preserves ordinary and explicitly thick fraction bars', () => {
+    expect(convertLatexToMathMl(String.raw`\frac{n}{k}`)).toContain(
+      '<mfrac><mi>n</mi><mi>k</mi></mfrac>'
+    );
+    expect(
+      convertLatexToMathMl(String.raw`\genfrac{}{}{2pt}{}{n}{k}`)
+    ).toContain('<mfrac linethickness="2pt"><mi>n</mi><mi>k</mi></mfrac>');
   });
 });
 
