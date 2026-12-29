@@ -2,6 +2,19 @@ import type { MathfieldElement } from '../../src/public/mathfield-element';
 
 import { test, expect } from '@playwright/test';
 
+test('numpad plus and minus trigger the plus-minus shortcut', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+  const field = page.locator('#mf-1');
+  await field.focus();
+
+  await page.keyboard.press('NumpadAdd');
+  await page.keyboard.press('NumpadSubtract');
+
+  await expect(field).toHaveJSProperty('value', String.raw`\pm`);
+});
+
 test('default space bar', async ({ page }) => {
   await page.goto('/dist/playwright-test-page/');
 

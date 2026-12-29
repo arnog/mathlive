@@ -137,7 +137,7 @@ const PRINTABLE_KEYCODE = new Set([
   'NumpadParenLeft',
   'NumpadParenRight',
   'NumpadStar',
-  'NumpadSubstract',
+  'NumpadSubtract',
 ]);
 
 export function mightProducePrintableCharacter(evt: KeyboardEvent): boolean {
