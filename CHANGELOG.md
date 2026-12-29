@@ -3,14 +3,14 @@
 ### Breaking Changes
 
 - MathLive now runs only in the browser. The Node.js entry point and
-  `mathlive/ssr` have been removed. In applications with server-rendered
-  pages, load `mathlive` on the client with `await import('mathlive')`.
+  `mathlive/ssr` have been removed. In applications with server-rendered pages,
+  load `mathlive` on the client with `await import('mathlive')`.
 - Removed the standalone `convertLatexToMarkup()`, `convertLatexToMathMl()`,
   `convertLatexToSpeakableText()`, `convertLatexToAsciiMath()`,
   `convertAsciiMathToLatex()`, and `validateLatex()` exports. Use `<math-span>`
   or `<math-div>` for display, including `format="ascii-math"` for AsciiMath
-  input. On a mathfield, use `getValue()` with the desired output format
-  and read `errors` for syntax diagnostics.
+  input. On a mathfield, use `getValue()` with the desired output format and
+  read `errors` for syntax diagnostics.
 
 ### Security
 
@@ -18,31 +18,31 @@
 
 ### New Features
 
-- Use `\substack` and the `subarray` environment for multiline limits, such
-  as `\sum_{\substack{i<j\\j<n}}`. (#3118 by @shupphar)
+- Use `\substack` and the `subarray` environment for multiline limits, such as
+  `\sum_{\substack{i<j\\j<n}}`. (#3118 by @shupphar)
 
 ### Editing and Keyboard Input
 
 - **#3128** Backspace at the start of an editable `\operatorname` moves the
   caret before the operator and preserves its name.
-- **#3129** Each virtual keyboard key now has a unique ID, preventing a
-  key from triggering another key's action.
+- **#3129** Each virtual keyboard key now has a unique ID, preventing a key from
+  triggering another key's action.
 - **#3099** Applying a second exponent preserves the original base and its
-  scripts. Editing a base also keeps multi-digit numbers and grouped
-  expressions together. (#3113 by @davidsusu and #3167 by @JoHandong)
+  scripts. Editing a base also keeps multi-digit numbers and grouped expressions
+  together. (#3113 by @davidsusu and #3167 by @JoHandong)
 - **#3084**, **#3109** Completing a command such as `\overline` or `\sqrt`
   places the caret inside its empty argument. (#3164 by @JoHandong)
 - **#3141**, **#3178** Smart fences preserve nested parentheses and no longer
-  leave a stray closing delimiter inside fractions. (#3145 by @rayw-lab
-  and #3188 by @karthik5033)
-- **#2933**, **#3122** The caret stays after an operator when its final limit
-  is deleted and can move past invisible delimiters on repeated deletion.
-  (#3190 by @Mikeyp170 and #3165 by @JoHandong)
+  leave a stray closing delimiter inside fractions. (#3145 by @rayw-lab and
+  #3188 by @karthik5033)
+- **#2933**, **#3122** The caret stays after an operator when its final limit is
+  deleted and can move past invisible delimiters on repeated deletion. (#3190 by
+  @Mikeyp170 and #3165 by @JoHandong)
 - **#3125** Redo restores successful edits. (#3163 by @JoHandong)
-- **#3151** A shortcut removed with Backspace stays deleted when typing
-  resumes. (#3153 by @stufro)
-- **#3095** Typing plus and minus on a numeric keypad triggers the
-  plus-minus shortcut. (#3170 by @JoHandong)
+- **#3151** A shortcut removed with Backspace stays deleted when typing resumes.
+  (#3153 by @stufro)
+- **#3095** Typing plus and minus on a numeric keypad triggers the plus-minus
+  shortcut. (#3170 by @JoHandong)
 - **#3058** Starting IME composition in a selected placeholder preserves the
   surrounding fraction or radical. (#3174 by @JoHandong)
 - Fixed caret input on German Mac keyboards. (#3137 by @HerrNiklasRaab)
@@ -51,59 +51,58 @@
 
 - **#3139**, **#3121** Unrecognized ASCIIMath input no longer overflows the
   stack. MathML uses an XML-compatible not-equal sign, preserves barless
-  fractions and keeps implicit multiplication and function application
-  outside script nodes. (#3192 by @glime32 and #3168, #3169, #3161 and
-  #3177 by @JoHandong)
-- **#2925** Extensible arrows and braces now produce valid MathML.
-  (#3187 by @Ali-Karaki)
+  fractions and keeps implicit multiplication and function application outside
+  script nodes. (#3192 by @glime32 and #3168, #3169, #3161 and #3177 by
+  @JoHandong)
+- **#2925** Extensible arrows and braces now produce valid MathML. (#3187 by
+  @Ali-Karaki)
 - **#3183**, **#3148** Spoken output includes overlines, underlines and
-  over-arrows. Plain announcements omit speech markup.
-  (#3186 by @MAmmaadTehseen and #3149 by @yucheng-du)
-- **#3156**, **#3073** Accessible names on `<math-span>` and `<math-div>`
-  follow content changes. The live region no longer adds scrollable space.
-  (#3158 by @tsuji-riya and #3171 by @JoHandong)
+  over-arrows. Plain announcements omit speech markup. (#3186 by @MAmmaadTehseen
+  and #3149 by @yucheng-du)
+- **#3156**, **#3073** Accessible names on `<math-span>` and `<math-div>` follow
+  content changes. The live region no longer adds scrollable space. (#3158 by
+  @tsuji-riya and #3171 by @JoHandong)
 
 ### Rendering and LaTeX
 
-- **#3147** Nested superscripts and subscripts reuse base measurements
-  within a layout pass, avoiding exponential rendering time.
+- **#3147** Nested superscripts and subscripts reuse base measurements within a
+  layout pass, avoiding exponential rendering time.
 - **#3181** Stretchy accents are centered over the base. (#3184 by @Boulea7)
-- `\left\|` and `\right\|` draw double bars. Long horizontal arrow commands
-  no longer consume the next argument. (#3115 and #3116 by @shupphar)
+- `\left\|` and `\right\|` draw double bars. Long horizontal arrow commands no
+  longer consume the next argument. (#3115 and #3116 by @shupphar)
 - **#3140** Serialized macros such as `\pmod` stay separate from unbraced
   arguments. (#3146 by @rayw-lab)
-- **#3150** In math mode, `\~` produces a tilde and leaves the next
-  character intact. (#3152 by @stufro)
+- **#3150** In math mode, `\~` produces a tilde and leaves the next character
+  intact. (#3152 by @stufro)
 
 - **#864**, **#1697** The notation of `\enclose` (box, rounded box, circle,
-  strikes, arrows) is now sized and positioned to its content as laid out by
-  the browser. Previously, it used the width computed by MathLive, which does
-  not include the spacing around binary and relational operators and
-  overestimates fractions, and the padding was all below the content. As a
-  result, the box was too narrow for `x+1` (the `1` overlapped the border),
-  too wide for `\frac{1}{2}`, and the horizontal strike was drawn as an
-  underline. In a mathfield, the notation no longer moves when the caret is
-  inside it. (#3108 by @Zahara-Nour)
+  strikes, arrows) is now sized and positioned to its content as laid out by the
+  browser. Previously, it used the width computed by MathLive, which does not
+  include the spacing around binary and relational operators and overestimates
+  fractions, and the padding was all below the content. As a result, the box was
+  too narrow for `x+1` (the `1` overlapped the border), too wide for
+  `\frac{1}{2}`, and the horizontal strike was drawn as an underline. In a
+  mathfield, the notation no longer moves when the caret is inside it. (#3108 by
+  @Zahara-Nour)
 
 ### Focus, Touch and Appearance
 
 - **#3111** Fixed the menu of a mathfield staying open after a click outside of
   it when an ancestor of the mathfield had a `transform`, `filter`,
   `mask-image`, `clip-path` or `contain: paint`, or when the click was on the
-  mathfield itself, including on the menu toggle.
-  (#3110 by @JamMaster1999)
+  mathfield itself, including on the menu toggle. (#3110 by @JamMaster1999)
 - **#3123**, **#3154** Tapping next to a fraction positions the caret at the
-  tap. Pointer capture is released only when active. (#3193 by @glime32
-  and #3166 by @JoHandong)
-- **#3124** Explicitly blurring a field prevents it from reclaiming focus.
-  Focus restoration also cleans up its document listeners. (#3162 by
-  @JoHandong and #3138 by @chillenious)
-- Reduced unwanted scrolling on iOS and improved virtual keyboard placement
-  in mobile Chrome. (#3096 and #3098 by @aeifn)
-- An explicit light theme overrides a dark system preference. Virtual
-  keyboard colors respect theme variables and containment highlighting
-  clears when focus leaves a field. (#3126 by @SybelBlue, #3127 by
-  @KevinSpek and #3120 by @manstie)
+  tap. Pointer capture is released only when active. (#3193 by @glime32 and
+  #3166 by @JoHandong)
+- **#3124** Explicitly blurring a field prevents it from reclaiming focus. Focus
+  restoration also cleans up its document listeners. (#3162 by @JoHandong and
+  #3138 by @chillenious)
+- Reduced unwanted scrolling on iOS and improved virtual keyboard placement in
+  mobile Chrome. (#3096 and #3098 by @aeifn)
+- An explicit light theme overrides a dark system preference. Virtual keyboard
+  colors respect theme variables and containment highlighting clears when focus
+  leaves a field. (#3126 by @SybelBlue, #3127 by @KevinSpek and #3120 by
+  @manstie)
 
 ## 0.111.2 _2026-10-31_
 
