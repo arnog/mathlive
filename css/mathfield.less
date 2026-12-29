@@ -30,6 +30,12 @@
   display: block;
 }
 
+.ML__sr-only {
+  // Keep the live region's static position from extending an outer scroller.
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+
 // The .ML__container includes the visible parts of the math-field:
 // the .ML__content and the toggle buttons (wrapped in .ML__toggles).
 // .ML__container
