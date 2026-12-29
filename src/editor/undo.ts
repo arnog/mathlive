@@ -106,7 +106,11 @@ export class UndoManager {
     if (op && op === this.lastOp) this.pop();
 
     // A structural edit can start from a selection moved since the last snapshot.
-    if (before && this.index >= 0) this.stack[this.index] = before;
+    if (before) {
+      // resetUndo() may have removed the initial state.
+      if (this.index < 0) this.index = 0;
+      this.stack[this.index] = before;
+    }
 
     // Drop any entries that are part of the redo stack
     this.stack.splice(this.index + 1, this.stack.length - this.index - 1);

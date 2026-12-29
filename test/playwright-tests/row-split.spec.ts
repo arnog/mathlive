@@ -15,12 +15,18 @@ test('split and join preserve the expression and each have one undo step', async
       mf.value = 'x=1\\iff y=2';
       mf.position = 3;
       const state = () => [mf.value, mf.position];
-      return ['splitRow', 'joinRows', 'undo', 'undo', 'redo', 'redo'].map(
-        (command) => {
-          mf.executeCommand(command);
-          return state();
-        }
-      );
+      const commands = [
+        'splitRow',
+        'joinRows',
+        'undo',
+        'undo',
+        'redo',
+        'redo',
+      ] as const;
+      return commands.map((command) => {
+        mf.executeCommand(command);
+        return state();
+      });
     });
   const joined = ['x=1\\iff y=2', 3];
   const split = ['\\displaylines{x=1\\\\ \\iff y=2}', 4];
@@ -63,10 +69,10 @@ test('split a middle row with a host binding, then undo and redo', async ({
   await expect(field.getByRole('textbox')).toBeFocused();
   await page.keyboard.press('Alt+Enter');
   await expect(field).toHaveJSProperty('value', split);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(field).toHaveJSProperty('value', original);
   await expect(field).toHaveJSProperty('position', 3);
-  await page.keyboard.press('Control+y');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(field).toHaveJSProperty('value', split);
   await expect(field).toHaveJSProperty('position', 4);
 });
@@ -91,6 +97,7 @@ test('reject independent equations, nested cells, content selections and read-on
         throw Error('Unexpected edit of ' + value);
     }
     reject('joinRows', '\\displaylines{x=1\\\\ y=2}', 4);
+    reject('joinRows', '\\displaylines{x=1\\\\ -y=2}', 4);
     reject('joinRows', '\\displaylines{x=1\\\\ =2}', 2, 4);
     reject('splitRow', 'x+2=3', 1, 3);
     reject('splitRow', '\\frac{x+2}{3}', 2);
@@ -133,5 +140,31 @@ test('a canceled split keeps redo and a synchronous host edit wins', async ({
     '\\displaylines{x\\\\ =1}',
     false,
     'z=9',
+  ]);
+});
+
+test('the first edit after clearing history can be undone', async ({
+  page,
+}) => {
+  const result = await page
+    .locator('#mf-1')
+    .evaluate((mf: MathfieldElement) => {
+      mf.value = 'x=2';
+      mf.position = 1;
+      mf.resetUndo();
+      mf.executeCommand('splitRow');
+      mf.executeCommand('undo');
+      const original = [mf.value, mf.position];
+      mf.executeCommand('redo');
+      mf.resetUndo();
+      mf.executeCommand('joinRows');
+      const joined = [mf.value, mf.position];
+      mf.executeCommand('undo');
+      return [original, joined, [mf.value, mf.position]];
+    });
+  expect(result).toEqual([
+    ['x=2', 1],
+    ['x=2', 1],
+    ['\\displaylines{x\\\\ =2}', 2],
   ]);
 });

@@ -499,11 +499,8 @@ function emptyCell() {
   return [new Atom({ type: 'first', mode: 'math' })];
 }
 
-// Restrict breaks to operator boundaries so joining cannot turn two
-// independent rows such as x=1 and y=2 into x=1y=2.
-function startsWithOperator(atom: Atom | undefined): boolean {
-  if (!atom) return false;
-  if (atom.type === 'mbin' || atom.type === 'mrel') return true;
+function isRelation(atom: Atom): boolean {
+  if (atom.type === 'mrel') return true;
   // Logical shortcuts such as \iff expand to a relation with spacing.
   if (atom.type !== 'macro') return false;
   const body = atom.body?.filter(
@@ -512,11 +509,27 @@ function startsWithOperator(atom: Atom | undefined): boolean {
   return body?.length === 1 && body[0].type === 'mrel';
 }
 
-function rowEdit(model: _Model, split: boolean): (() => void) | undefined {
+// A leading binary sign may be unary, as in x=1 followed by -y=2.
+// Decline ambiguous boundaries in both directions, including after import.
+function canBreakBetween(
+  left: readonly Atom[],
+  right: readonly Atom[]
+): boolean {
+  if (!left.length || !right.length) return false;
+  return (
+    isRelation(right[0]) ||
+    (right[0].type === 'mbin' &&
+      !(left.some(isRelation) && right.some(isRelation)))
+  );
+}
+
+function prepareRowEdit(
+  model: _Model,
+  split: boolean
+): (() => void) | undefined {
   const { root, position, anchor } = model;
   const cursor = model.at(Math.max(position, anchor));
-  if (cursor.parent !== root || !startsWithOperator(cursor.rightSibling))
-    return undefined;
+  if (cursor.parent !== root) return undefined;
 
   const lines = root instanceof ArrayAtom ? root : undefined;
   if (
@@ -535,6 +548,7 @@ function rowEdit(model: _Model, split: boolean): (() => void) | undefined {
     const index = cell.indexOf(cursor) + 1;
     const left = cell.slice(1, index);
     const right = cell.slice(index);
+    if (!canBreakBetween(left, right)) return undefined;
     return () => {
       if (lines) {
         lines.setCell(row, 0, left);
@@ -553,7 +567,7 @@ function rowEdit(model: _Model, split: boolean): (() => void) | undefined {
   )
     return undefined;
   const previous = lines.getCell(row - 1, 0)!;
-  if (previous.length <= 1) return undefined;
+  if (!canBreakBetween(previous.slice(1), cell.slice(1))) return undefined;
   return () => {
     const body = [...previous.slice(1), ...cell.slice(1)];
     if (lines.rowCount === 2)
@@ -577,7 +591,7 @@ function editRow(mf: _Mathfield, split: boolean): boolean {
     selection.ranges.length !== 1
   )
     return false;
-  const edit = rowEdit(model, split);
+  const edit = prepareRowEdit(model, split);
   if (!edit) return false;
 
   const inputType = split ? 'insertLineBreak' : 'deleteContentBackward';
