@@ -93,6 +93,7 @@ function scanIdentifier(stream: MathMLStream, final: number, options) {
   const SPECIAL_IDENTIFIERS = {
     '\\exponentialE': '&#x02147;',
     '\\imaginaryI': '&#x2148;',
+    '\\imaginaryJ': '&#x2149;',
     '\\differentialD': '&#x2146;',
     '\\capitalDifferentialD': '&#x2145;',
     '\\alpha': '&#x03b1;',

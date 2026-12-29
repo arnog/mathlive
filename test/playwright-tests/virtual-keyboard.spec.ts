@@ -48,6 +48,53 @@ test('virtual-keyboard-toggle visibility', async ({ page }) => {
   ).toBe(false);
 });
 
+for (const [input, constant] of [
+  [String.raw`\exponentialE`, 'ⅇ'],
+  [String.raw`a+\exponentialE`, 'ⅇ'],
+  [String.raw`\imaginaryI`, 'ⅈ'],
+  [String.raw`\imaginaryJ`, 'ⅉ'],
+]) {
+  test(`square uses ${input} as the base`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+    const field = page.locator('#mf-1');
+    await page.locator('.ML__virtual-keyboard-toggle').nth(0).click();
+    await field.evaluate((mfe: MathfieldElement, latex) => {
+      mfe.value = latex;
+      mfe.position = mfe.lastOffset;
+    }, input);
+
+    await keycapLocator(page, { value: '#@^2}' }).click();
+
+    await expect(field).toHaveJSProperty('value', `${input}^2`);
+    const operands = await field.evaluate((mfe: MathfieldElement) => {
+      const mathml = new DOMParser().parseFromString(
+        mfe.getValue('math-ml'),
+        'application/xml'
+      );
+      return Array.from(
+        mathml.querySelectorAll('msup > *'),
+        (node) => node.textContent
+      );
+    });
+    expect(operands).toEqual([constant, '2']);
+  });
+}
+
+test('the exponent key keeps Euler’s number as the base', async ({ page }) => {
+  await page.goto('/dist/playwright-test-page/');
+  const field = page.locator('#mf-1');
+  await page.locator('.ML__virtual-keyboard-toggle').nth(0).click();
+  await field.evaluate((mfe: MathfieldElement) => {
+    mfe.value = String.raw`\exponentialE`;
+    mfe.position = mfe.lastOffset;
+  });
+
+  await keycapLocator(page, { value: '#@^{#0}}' }).click();
+  await page.keyboard.press('3');
+
+  await expect(field).toHaveJSProperty('value', String.raw`\exponentialE^3`);
+});
+
 async function virtualKeyboardSample1(
   page: Page,
   options?: KeypressOptions
