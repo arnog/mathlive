@@ -100,6 +100,7 @@ test('reject independent equations, nested cells, content selections and read-on
     reject('joinRows', '\\displaylines{x=1\\\\ -y=2}', 4);
     reject('joinRows', '\\displaylines{x=1\\\\ =2}', 2, 4);
     reject('joinRows', '\\displaylines{2+3\\\\ -x=1}', 4);
+    reject('joinRows', '\\displaylines{x=1\\\\ \\mathbin{-}x=1}', 4);
     reject('splitRow', 'x=-y', 2);
     reject('splitRow', 'x+2=3', 1, 3);
     reject('splitRow', '\\frac{x+2}{3}', 2);

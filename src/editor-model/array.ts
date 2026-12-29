@@ -501,11 +501,13 @@ function emptyCell() {
 
 // \iff and \bmod wrap a single operator in spacing.
 function unwrapOperator(atom: Atom): Atom {
-  if (atom.type !== 'macro') return atom;
+  if (atom.type !== 'macro' && atom.command !== '\\mathbin') return atom;
   const body = atom.body?.filter(
     (x) => x.type !== 'first' && x.type !== 'spacing'
   );
-  return body?.length === 1 ? body[0] : atom;
+  if (body?.length !== 1) return atom;
+  // Keep the explicit binary class of wrappers such as \mathbin{a}.
+  return atom.type === 'macro' || body[0].type === 'mbin' ? body[0] : atom;
 }
 
 function canBreakBetween(
