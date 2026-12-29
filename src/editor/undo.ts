@@ -98,16 +98,21 @@ export class UndoManager {
    *
    * **Return** `true` if the undo state changed
    */
-  snapshot(op?: string): boolean {
+  snapshot(op?: string, before?: ModelState): boolean {
     if (!this.recording) return false;
 
+    // Serialize before modifying history so a failed edit preserves redo.
+    const state = this.model.getState();
     if (op && op === this.lastOp) this.pop();
+
+    // A structural edit can start from a selection moved since the last snapshot.
+    if (before && this.index >= 0) this.stack[this.index] = before;
 
     // Drop any entries that are part of the redo stack
     this.stack.splice(this.index + 1, this.stack.length - this.index - 1);
 
     // Add a new entry
-    this.stack.push(this.model.getState());
+    this.stack.push(state);
 
     this.index += 1;
 

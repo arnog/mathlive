@@ -1663,8 +1663,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
       window.mathVirtualKeyboard.update(makeProxy(this));
   }
 
-  snapshot(op?: string): void {
-    if (this.undoManager.snapshot(op)) {
+  snapshot(op?: string, before?: ModelState): boolean {
+    if (this.undoManager.snapshot(op, before)) {
       if (window.mathVirtualKeyboard.visible)
         window.mathVirtualKeyboard.update(makeProxy(this));
       this.host?.dispatchEvent(
@@ -1674,7 +1674,9 @@ If you are using Vue, this may be because you are using the runtime-only build o
           detail: { type: 'snapshot' },
         })
       );
+      return true;
     }
+    return false;
   }
 
   stopCoalescingUndo(): void {
