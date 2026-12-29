@@ -332,6 +332,24 @@ describe('SURDS', function () {
 // ////////////////////////////////////////////////////////////////////////////////
 describe('ACCENTS', function () {
   test.each([
+    '\\widehat',
+    '\\widetilde',
+    '\\widecheck',
+    '\\overarc',
+    '\\overparen',
+    '\\wideparen',
+  ])('%s spans the base without a centering margin', (command) => {
+    const [markup] = markupAndError(`${command}{ABC}`);
+    expect(markup).toContain('<svg width="100%"');
+    expect(markup).not.toMatch(/class="ML__center" style="[^"]*margin-left:/);
+  });
+
+  test('centers a character accent over an uppercase letter', () => {
+    const [markup] = markupAndError('\\hat{A}');
+    expect(markup).toContain('margin-left:0.13em');
+  });
+
+  test.each([
     '\\vec',
     '\\acute',
     '\\grave',
