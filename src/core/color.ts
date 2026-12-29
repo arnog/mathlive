@@ -434,8 +434,11 @@ export function defaultColorMap(s: string): string | undefined {
       mix = -1;
     }
 
-    if (i + 1 < colorSpec.length)
-      mix = Math.max(0, Math.min(100, Number.parseInt(colorSpec[++i]))) / 100;
+    if (i + 1 < colorSpec.length) {
+      const value = colorSpec[++i].trim();
+      if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return undefined;
+      mix = Math.max(0, Math.min(100, Number(value))) / 100;
+    }
   }
 
   if (mix >= 0) {
