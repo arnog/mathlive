@@ -6,10 +6,12 @@
 
 ### Parsing
 
+- LaTeX validation and rendering now enforce the same limits of 32,768 UTF-16
+  code units per input and 32,768 tokens including macro expansions. Nesting
+  and macro expansion depth are each limited to 128 levels, including the
+  outermost parse. Exceeding a limit raises `LatexResourceLimitError`.
 - Fixed premature truncation of long string arguments and improved detection
   of stalled parsing after lookahead.
-- Validation now counts the original input and macro expansions toward the
-  same token limit as rendering.
 
 ## 0.112.0 _2026-12-28_
 

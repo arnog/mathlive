@@ -301,34 +301,52 @@ test('htmlStyle only accepts safe formatting declarations', () => {
   );
 });
 
-test('validation and rendering count the input and macro expansion together', () => {
-  const latex = '\\foo' + '1'.repeat(99_999);
-  const options = { macros: { foo: 'x+1' } };
-  expect(() => validateLatex(latex, options)).toThrow(/LaTeX token budget/);
-  expect(() => convertLatexToMarkup(latex, options)).toThrow(
-    /LaTeX token budget/
-  );
-});
-
-test('LaTeX parser resource limits', () => {
+test('deep fractions and recursive macros raise parser limit errors', () => {
   const nested = String.raw`\frac{`.repeat(300) + 'x' + '}{x}'.repeat(300);
   expect(() => convertLatexToMarkup(nested)).toThrow(
     /Maximum LaTeX nesting depth/
   );
 
   expect(() =>
-    convertLatexToMarkup(String.raw`\loop`, {
-      macros: { loop: String.raw`\loop` },
-    })
+    convertLatexToMarkup('\\loop', { macros: { loop: '\\loop' } })
   ).toThrow(/Maximum LaTeX expansion depth/);
+});
 
-  expect(() => convertLatexToMarkup('x'.repeat(100_001))).toThrow(
-    /Maximum LaTeX token budget/
-  );
-  expect(() => validateLatex('x'.repeat(100_001))).toThrow(
-    /Maximum LaTeX token budget/
-  );
-  expect(() => convertLatexToMarkup('x'.repeat(200_001))).toThrow(
-    /Maximum LaTeX input length/
-  );
+describe.each([
+  ['validation', validateLatex],
+  ['rendering', convertLatexToMarkup],
+] as const)('LaTeX resource limits during %s', (_, parse) => {
+  test('checks input length before tokenization', () => {
+    // Comments count toward input length but produce no tokens.
+    const latex = 'x%'.padEnd(32_768, 'a');
+    expect(() => parse(latex)).not.toThrow();
+    expect(() => parse(latex + 'a')).toThrow(/LaTeX input length \(32768\)/);
+  });
+
+  test('counts the input and macro expansion against one token budget', () => {
+    // Each call uses one macro token, six wrapper tokens and a literal
+    // option string. Two calls fill the budget without building a large tree.
+    const foo = '\\bbox[' + 'a'.repeat(16_384 - 7) + ']{x}';
+    const options = { macros: { foo } };
+    expect(() => parse('\\foo\\foo', options)).not.toThrow();
+    expect(() => parse('\\foo\\foo1', options)).toThrow(
+      /LaTeX token budget \(32768\)/
+    );
+  });
+
+  test('counts the outer scan toward the nesting limit', () => {
+    const groups = (n: number) => '{'.repeat(n) + 'x' + '}'.repeat(n);
+    expect(() => parse(groups(127))).not.toThrow();
+    expect(() => parse(groups(128))).toThrow(/LaTeX nesting depth \(128\)/);
+  });
+
+  test('counts the initial parse toward the expansion depth limit', () => {
+    const macros: Record<string, string> = {};
+    for (let i = 1; i <= 128; i++)
+      macros['a'.repeat(i)] = i === 1 ? 'x' : '\\' + 'a'.repeat(i - 1);
+
+    const expand = (n: number) => parse('\\' + 'a'.repeat(n), { macros });
+    expect(() => expand(127)).not.toThrow();
+    expect(() => expand(128)).toThrow(/LaTeX expansion depth \(128\)/);
+  });
 });

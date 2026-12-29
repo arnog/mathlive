@@ -43,9 +43,9 @@ import { codePointToLatex } from './unicode';
 import { isArray } from '../common/types';
 import { LatexResourceLimitError } from '../public/latex-errors';
 
-const MAX_LATEX_TOKENS = 100_000;
-const MAX_LATEX_INPUT_LENGTH = 200_000;
-const MAX_LATEX_PARSE_DEPTH = 256;
+const MAX_LATEX_TOKENS = 32_768;
+const MAX_LATEX_INPUT_LENGTH = 32_768;
+const MAX_LATEX_PARSE_DEPTH = 128;
 const MAX_STALLED_CHECKS = 1_000;
 
 export { LatexResourceLimitError };
