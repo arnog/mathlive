@@ -328,44 +328,7 @@ export class MathModeEditor extends ModeEditor {
 
       const cursor = model.at(model.position);
       if (cursor) {
-        // If the inserted and existing scripts conflict, group the new base
-        // for example, `2^2` followed by `^2` becomes `{2^2}^2`
-        const subsup = cursor.rightSibling;
-        const lastAtom = newAtoms[newAtoms.length - 1];
-        if (
-          subsup?.type === 'subsup' &&
-          lastAtom &&
-          ((lastAtom.superscript && subsup.superscript) ||
-            (lastAtom.subscript && subsup.subscript))
-        ) {
-          // A standalone script needs its complete number or delimited base.
-          let start = newAtoms.length - (lastAtom.type === 'subsup' ? 2 : 1);
-          if (newAtoms[start]?.type === 'mclose') {
-            let depth = 0;
-            for (let i = start; i >= 0; i--) {
-              if (newAtoms[i].type === 'mclose') depth++;
-              else if (newAtoms[i].type === 'mopen' && --depth === 0) {
-                start = i;
-                break;
-              }
-            }
-          } else if (newAtoms[start]?.isDigit()) {
-            while (
-              start > 0 &&
-              newAtoms[start - 1].isDigit() &&
-              !newAtoms[start - 1].superscript &&
-              !newAtoms[start - 1].subscript
-            )
-              start--;
-          }
-          if (start >= 0) {
-            newAtoms = [
-              ...newAtoms.slice(0, start),
-              new GroupAtom(newAtoms.slice(start), 'math'),
-            ];
-          }
-        }
-
+        newAtoms = joinAdjacentScripts(newAtoms, cursor.rightSibling);
         cursor.parent!.addChildrenAfter(newAtoms, cursor);
       } else {
         // cursor can be null when deferred implicit arg deletion
@@ -466,6 +429,52 @@ export class MathModeEditor extends ModeEditor {
 
     return true;
   }
+}
+
+function joinAdjacentScripts(
+  atoms: readonly Atom[],
+  following: Atom | undefined
+): readonly Atom[] {
+  const script = atoms[atoms.length - 1];
+  if (!script || following?.type !== 'subsup') return atoms;
+
+  const branches = ['subscript', 'superscript'] as const;
+  if (
+    branches.some((branch) => script.branch(branch) && following.branch(branch))
+  ) {
+    // Preserve the complete scripted base, e.g. {12^2}^3 or {(a,b]^2}^3.
+    // Operators can carry their own limits instead of a separate script.
+    let start = atoms.length - (script.type === 'subsup' ? 2 : 1);
+    if (start < 0) return atoms;
+    if (atoms[start].type === 'mclose') {
+      let depth = 0;
+      for (let i = start; i >= 0; i--) {
+        if (atoms[i].type === 'mclose') depth++;
+        else if (atoms[i].type === 'mopen' && --depth === 0) {
+          start = i;
+          break;
+        }
+      }
+    } else if (atoms[start].isDigit()) {
+      while (
+        start > 0 &&
+        atoms[start - 1].isDigit() &&
+        !atoms[start - 1].superscript &&
+        !atoms[start - 1].subscript
+      )
+        start--;
+    }
+    return [...atoms.slice(0, start), new GroupAtom(atoms.slice(start), 'math')];
+  }
+
+  if (script.type !== 'subsup' || atoms.length < 2) return atoms;
+  // Complementary scripts share one base, including in the MathML export.
+  for (const branch of branches) {
+    if (following.branch(branch))
+      script.setChildren(following.removeBranch(branch), branch);
+  }
+  following.parent!.removeChild(following);
+  return atoms;
 }
 
 function convertStringToAtoms(

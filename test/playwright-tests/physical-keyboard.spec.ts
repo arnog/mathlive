@@ -998,8 +998,7 @@ for (const {
     input: 'a_2',
     end: 1,
     template: '#@^3',
-    expected: 'a^3_2',
-    reloaded: 'a_2^3',
+    expected: 'a_2^3',
   },
   {
     input: '12^3',
@@ -1028,8 +1027,7 @@ for (const {
     input: '12_3',
     end: 2,
     template: '#@^2',
-    expected: '12^2_3',
-    reloaded: '12_3^2',
+    expected: '12_3^2',
   },
 ]) {
   for (const implicit of selectedOnly || template.includes('#0')
