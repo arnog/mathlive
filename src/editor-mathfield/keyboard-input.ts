@@ -1219,6 +1219,8 @@ function insertSmartFence(model: _Model, key: string, style?: Style): boolean {
       // We have a valid open fence as input
       model.mathfield.snapshot();
       ModeEditor.insert(model, `\\left${fence}\\right?`, {
+        // The range below starts at the fence itself, outside its empty body.
+        selectionMode: 'after',
         format: 'latex',
         style,
       });

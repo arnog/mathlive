@@ -761,6 +761,41 @@ test('issue #3151: a shortcut deleted with backspace does not come back', async 
   expect(latex).toBe('2=');
 });
 
+for (const command of ['underline', 'overline', 'sqrt', 'boxed', 'hat', 'vec']) {
+  for (const acceptWith of ['Enter', 'Space', 'suggestion']) {
+    test(`edits the empty command body of \\${command} after ${acceptWith}`, async ({
+      page,
+    }) => {
+      await page.goto('/dist/playwright-test-page/');
+      const field = page.locator('#mf-1');
+      await field.click();
+      await expect
+        .poll(() => field.evaluate((mf) => !!mf.shadowRoot?.activeElement))
+        .toBe(true);
+
+      const latex = `\\${command}`;
+      await page.keyboard.type(latex);
+      if (acceptWith === 'suggestion') {
+        await page
+          .locator('#mathlive-suggestion-popover li')
+          .filter({ has: page.getByText(latex, { exact: true }) })
+          .click();
+      } else {
+        await page.keyboard.press(acceptWith);
+      }
+      await page.keyboard.type('x');
+
+      await expect
+        .poll(() =>
+          field.evaluate((mf: MathfieldElement) =>
+            mf.getValue('latex-expanded')
+          )
+        )
+        .toBe(`${latex}{x}`);
+    });
+  }
+}
+
 test('backspace should not trap caret in empty latex group', async ({
   page,
 }) => {
