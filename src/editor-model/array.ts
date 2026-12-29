@@ -499,27 +499,37 @@ function emptyCell() {
   return [new Atom({ type: 'first', mode: 'math' })];
 }
 
-function isRelation(atom: Atom): boolean {
-  if (atom.type === 'mrel') return true;
-  // Logical shortcuts such as \iff expand to a relation with spacing.
-  if (atom.type !== 'macro') return false;
+// \iff and \bmod wrap a single operator in spacing.
+function unwrapOperator(atom: Atom): Atom {
+  if (atom.type !== 'macro') return atom;
   const body = atom.body?.filter(
     (x) => x.type !== 'first' && x.type !== 'spacing'
   );
-  return body?.length === 1 && body[0].type === 'mrel';
+  return body?.length === 1 ? body[0] : atom;
 }
 
-// A leading binary sign may be unary, as in x=1 followed by -y=2.
-// Decline ambiguous boundaries in both directions, including after import.
 function canBreakBetween(
   left: readonly Atom[],
   right: readonly Atom[]
 ): boolean {
-  if (!left.length || !right.length) return false;
-  return (
-    isRelation(right[0]) ||
-    (right[0].type === 'mbin' &&
-      !(left.some(isRelation) && right.some(isRelation)))
+  let i = left.length - 1;
+  while (left[i]?.type === 'spacing') i--;
+  if (i < 0 || !right.length) return false;
+  const op = unwrapOperator(right[0]);
+  if (op.type === 'mrel') return true;
+  if (op.type !== 'mbin') return false;
+
+  // Mirror the binary spacing rules in inter-box-spacing.ts (TeX rules 5–6).
+  const prev = unwrapOperator(left[i]);
+  if (/^(mbin|mop|mrel|mopen|mpunct)$/.test(prev.type ?? '')) return false;
+  const next = right.find((x, index) => index > 0 && x.type !== 'spacing');
+  if (!next || /^(mrel|mclose|mpunct)$/.test(unwrapOperator(next).type ?? ''))
+    return false;
+
+  // A signed equation can stand on its own, even after a bare expression.
+  return !(
+    ['+', '-', '\\pm', '\\mp'].includes(op.command) &&
+    right.some((x) => unwrapOperator(x).type === 'mrel')
   );
 }
 

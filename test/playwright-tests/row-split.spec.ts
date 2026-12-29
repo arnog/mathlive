@@ -99,6 +99,8 @@ test('reject independent equations, nested cells, content selections and read-on
     reject('joinRows', '\\displaylines{x=1\\\\ y=2}', 4);
     reject('joinRows', '\\displaylines{x=1\\\\ -y=2}', 4);
     reject('joinRows', '\\displaylines{x=1\\\\ =2}', 2, 4);
+    reject('joinRows', '\\displaylines{2+3\\\\ -x=1}', 4);
+    reject('splitRow', 'x=-y', 2);
     reject('splitRow', 'x+2=3', 1, 3);
     reject('splitRow', '\\frac{x+2}{3}', 2);
     reject('splitRow', '\\begin{pmatrix}x+2&3\\end{pmatrix}', 2);
@@ -166,5 +168,26 @@ test('the first edit after clearing history can be undone', async ({
     ['x=2', 1],
     ['x=2', 1],
     ['\\displaylines{x\\\\ =2}', 2],
+  ]);
+});
+
+test('a binary macro keeps its original spelling across a break', async ({
+  page,
+}) => {
+  const result = await page
+    .locator('#mf-1')
+    .evaluate((mf: MathfieldElement) => {
+      mf.value = 'x\\bmod 2';
+      mf.position = 1;
+      const original = mf.value;
+      mf.executeCommand('splitRow');
+      const split = mf.value;
+      mf.executeCommand('joinRows');
+      return [original, split, mf.value];
+    });
+  expect(result).toEqual([
+    'x\\bmod2',
+    '\\displaylines{x\\\\ \\bmod2}',
+    'x\\bmod2',
   ]);
 });
