@@ -66,6 +66,8 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
     [type: string]: Set<EventListenerOrEventListenerObject | null>;
   };
 
+  // Keep IDs unique across rebuilds so a stale element cannot invoke a new key.
+  private nextKeycapId = 0;
   private keycapRegistry: Record<string, Partial<VirtualKeyboardKeycap>> = {};
 
   latentLayer: string;
@@ -121,10 +123,7 @@ export class VirtualKeyboard implements VirtualKeyboardInterface, EventTarget {
   }
 
   registerKeycap(keycap: Partial<VirtualKeyboardKeycap>): string {
-    const id =
-      'ML__k' +
-      Date.now().toString(36).slice(-2) +
-      Math.floor(Math.random() * 0x186a0).toString(36);
+    const id = 'ML__k' + (this.nextKeycapId++).toString(36);
 
     this.keycapRegistry[id] = keycap;
     return id;

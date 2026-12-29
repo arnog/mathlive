@@ -1,6 +1,38 @@
 import type { MathfieldElement } from '../../src/public/mathfield-element';
+import type { VirtualKeyboard } from '../../src/virtual-keyboard/virtual-keyboard';
 
 import { test, expect, Page } from '@playwright/test';
+
+test('keycap IDs remain distinct across keyboard rebuilds (#3129)', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+  const result = await page.evaluate(() => {
+    const keyboard = window.mathVirtualKeyboard as VirtualKeyboard;
+    const now = Date.now;
+    const random = Math.random;
+    try {
+      Date.now = () => 1234;
+      Math.random = () => 0.5;
+      const first = keyboard.registerKeycap({ insert: 'x' });
+      const second = keyboard.registerKeycap({ insert: 'n' });
+      const actions = [first, second].map(
+        (id) => keyboard.getKeycap(id)?.insert
+      );
+      keyboard.resetKeycapRegistry();
+      const third = keyboard.registerKeycap({ insert: 'y' });
+      return {
+        actions,
+        stale: !!keyboard.getKeycap(first),
+        count: new Set([first, second, third]).size,
+      };
+    } finally {
+      Date.now = now;
+      Math.random = random;
+    }
+  });
+  expect(result).toEqual({ actions: ['x', 'n'], stale: false, count: 3 });
+});
 
 type KeycapIdentifier =
   | string
