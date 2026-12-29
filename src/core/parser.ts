@@ -347,7 +347,9 @@ export class Parser {
    * @return True if the next token matches the specified regular expression pattern.
    */
   hasPattern(pattern: RegExp): boolean {
-    return pattern.test(this.tokens[this.index]);
+    // RegExp.test() would coerce a missing token to the string "undefined".
+    const token = this.peek();
+    return token !== undefined && pattern.test(token);
   }
 
   hasInfixCommand(): boolean {
@@ -1552,8 +1554,9 @@ export class Parser {
     if (!this.match('[')) return null;
     let result: Argument | null = null;
     while (!this.end() && !this.match(']')) {
+      const start = this.index;
       if (argType === 'string') result = this.scanString();
-      else if (argType === 'value') result = this.scanValue();
+      else if (argType === 'value') result = this.scanArgument('value');
       else if (argType === 'colspec') result = this.scanColspec();
       else if (argType === 'bbox') {
         // The \bbox command takes a very particular argument:
@@ -1586,6 +1589,14 @@ export class Parser {
         this.beginContext({ mode: 'math' });
         result = this.mathlist.concat(this.scan((token) => token === ']'));
         this.endContext();
+      }
+
+      // A scanner may read ahead and rewind. Check net progress before
+      // retrying, and recover at the end of the malformed option.
+      if (this.index <= start) {
+        this.onError({ code: 'unexpected-token', arg: this.peek() });
+        this.skipUntilToken(']');
+        return null;
       }
     }
 
