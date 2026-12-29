@@ -1,4 +1,4 @@
-## [Unreleased]
+## 0.112.0 _2026-12-28_
 
 ### Breaking Changes
 
