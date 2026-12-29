@@ -7,6 +7,10 @@
 
 ### Editing and Keyboard Input
 
+- **#3128** Backspace at the start of an editable `\operatorname` moves the
+  caret before the operator and preserves its name.
+- **#3129** Each virtual keyboard key now has a unique ID, preventing a
+  key from triggering another key's action.
 - **#3099** Applying a second exponent preserves the original base and its
   scripts. Editing a base also keeps multi-digit numbers and grouped
   expressions together. (#3113 by @davidsusu and #3167 by @JoHandong)
@@ -47,6 +51,8 @@
 
 ### Rendering and LaTeX
 
+- **#3147** Nested superscripts and subscripts reuse base measurements
+  within a layout pass, avoiding exponential rendering time.
 - **#3181** Stretchy accents are centered over the base. (#3184 by @Boulea7)
 - `\left\|` and `\right\|` draw double bars. Long horizontal arrow commands
   no longer consume the next argument. (#3115 and #3116 by @shupphar)
