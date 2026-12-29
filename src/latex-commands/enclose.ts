@@ -1,10 +1,7 @@
 import type { CreateAtomOptions } from 'core/types';
-import {
-  EncloseAtom,
-  EncloseAtomOptions,
-  Notations,
-} from '../atoms/enclose';
+import { EncloseAtom, EncloseAtomOptions, Notations } from '../atoms/enclose';
 
+import { splitStyleOptions } from '../core/css-validate';
 import { argAtoms, defineFunction } from './definitions-utils';
 import type { Argument } from './types';
 
@@ -32,28 +29,6 @@ const NOTATION_NAMES: ReadonlySet<keyof Notations> = new Set<keyof Notations>([
   'longdiv',
 ]);
 
-/**
- * Split `s` at each occurrence of `separator` that is not inside parentheses
- * and not inside a double-quoted string. Empty items are dropped.
- */
-export function splitTopLevel(s: string, separator: string): string[] {
-  const result: string[] = [];
-  let depth = 0;
-  let inQuote = false;
-  let current = '';
-  for (const c of s) {
-    if (c === '"') inQuote = !inQuote;
-    else if (!inQuote && c === '(') depth += 1;
-    else if (!inQuote && c === ')') depth = Math.max(0, depth - 1);
-    if (c === separator && depth === 0 && !inQuote) {
-      if (current.length > 0) result.push(current);
-      current = '';
-    } else current += c;
-  }
-  if (current.length > 0) result.push(current);
-  return result;
-}
-
 defineFunction('enclose', '{notation:string}[style:string]{body:auto}', {
   createAtom: (
     atomOptions: CreateAtomOptions<
@@ -75,11 +50,7 @@ defineFunction('enclose', '{notation:string}[style:string]{body:auto}', {
 
     // Extract info from style string
     if (args[1]) {
-      // Split the string by comma delimited sub-strings, ignoring commas
-      // that are inside parentheses or inside double quotes. For example
-      // `x, rgb(a, b, c), shadow="1px 1px rgba(0, 0, 0, .5)"` returns
-      // `['x', 'rgb(a, b, c)', 'shadow="1px 1px rgba(0, 0, 0, .5)"']`.
-      const styles = splitTopLevel(args[1], ',');
+      const styles = splitStyleOptions(args[1]);
       for (const s of styles) {
         // Try the `name="value"` form first. The value may contain spaces
         // (for example `shadow="1px 1px red"`), so it must be checked before

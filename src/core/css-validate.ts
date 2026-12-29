@@ -22,6 +22,30 @@ const CSS_BORDER_STYLE =
   /^(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$/;
 
 /**
+ * Split \bbox and \enclose options in one pass. Commas inside functions
+ * such as rgb(1, 2, 3) or double-quoted strings belong to the value.
+ * As with the other CSS helpers, validate each value before rendering.
+ */
+export function splitStyleOptions(value: string): string[] {
+  const result: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (c === '"') quoted = !quoted;
+    else if (!quoted && c === '(') depth++;
+    else if (!quoted && c === ')') depth = Math.max(0, depth - 1);
+    else if (!quoted && depth === 0 && c === ',') {
+      if (i > start) result.push(value.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (start < value.length) result.push(value.slice(start));
+  return result;
+}
+
+/**
  * Split a CSS value on whitespace, keeping the arguments of a function such
  * as `rgba(0, 0, 0, .5)` together. Returns `undefined` if the parentheses are
  * not balanced.

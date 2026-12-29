@@ -40,3 +40,24 @@ test('number and optional argument scans terminate and preserve following input'
   expect(result.recovered).toContain('>z<');
   expect(result.recovered).toEqual(result.expected);
 });
+
+test('incomplete bbox styles preserve the body and following math', async ({
+  page,
+}) => {
+  test.setTimeout(10000);
+  await page.goto('/dist/playwright-test-page/');
+  const result = await page.evaluate(() => {
+    const field = document.querySelector<MathfieldElement>('math-field')!;
+    const span = document.createElement('math-span') as MathSpanElement;
+    const latex = '\\bbox[4px,rgb(1,2]{x}+z';
+    field.value = latex;
+    span.textContent = latex;
+    span.render();
+    return {
+      editor: field.getValue('math-ml'),
+      rendered: span.shadowRoot!.querySelector('[part="render"]')!.textContent,
+    };
+  });
+  expect(result.editor).toMatch(/>x<.*<\/menclose>.*>z</);
+  expect(result.rendered).toMatch(/x.*z/);
+});

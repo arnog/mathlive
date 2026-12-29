@@ -1,3 +1,16 @@
+## [Unreleased]
+
+### Security
+
+- Fixed a browser freeze when parsing malformed `\bbox` options.
+
+### Parsing
+
+- Fixed premature truncation of long string arguments and improved detection
+  of stalled parsing after lookahead.
+- Validation now counts the original input and macro expansions toward the
+  same token limit as rendering.
+
 ## 0.112.0 _2026-12-28_
 
 ### Breaking Changes

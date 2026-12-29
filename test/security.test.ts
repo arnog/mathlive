@@ -3,6 +3,34 @@ import {
   convertLatexToMathMl,
   validateLatex,
 } from '../src/formats/conversion';
+import { splitStyleOptions } from '../src/core/css-validate';
+import { parseLatex } from '../src/core/parser';
+
+test('style options split only on top-level commas', () => {
+  const color = 'var(--paint, rgb(4, 5, 6))';
+  const shadow = 'shadow="a,b"';
+  expect(splitStyleOptions([color, shadow, '4px'].join(','))).toEqual([
+    color,
+    shadow,
+    '4px',
+  ]);
+  expect(splitStyleOptions('red),,4px,')).toEqual(['red)', '4px']);
+  expect(splitStyleOptions('4px,rgb(1,2')).toEqual(['4px', 'rgb(1,2']);
+});
+
+test.each(['rgb(1, 2, 3)', 'var(--paint, rgb(1, 2, 3))'])(
+  'bbox keeps %s separate from the border and padding',
+  (color) => {
+    const [box] = parseLatex(
+      '\\bbox[' + color + ',border:2px solid rgba(4, 5, 6, .5),4px]{x}'
+    );
+    expect(box).toMatchObject({
+      backgroundcolor: { string: color },
+      border: '2px solid rgba(4, 5, 6, .5)',
+      padding: { dimension: 4, unit: 'px' },
+    });
+  }
+);
 
 //
 // Validate that unsecure content is blocked
@@ -270,6 +298,15 @@ test('htmlStyle only accepts safe formatting declarations', () => {
   );
   expect(safe).toMatch(
     /style="color:red;background-color:#fff;border:1px solid blue;font-weight:bold;font-style:italic;padding:2px 4px;vertical-align:middle"/
+  );
+});
+
+test('validation and rendering count the input and macro expansion together', () => {
+  const latex = '\\foo' + '1'.repeat(99_999);
+  const options = { macros: { foo: 'x+1' } };
+  expect(() => validateLatex(latex, options)).toThrow(/LaTeX token budget/);
+  expect(() => convertLatexToMarkup(latex, options)).toThrow(
+    /LaTeX token budget/
   );
 });
 

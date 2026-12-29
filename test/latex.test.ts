@@ -3,7 +3,7 @@ import {
   convertLatexToMarkup,
   validateLatex,
 } from '../src/formats/conversion';
-import { parseLatex } from '../src/core/parser';
+import { Parser, parseLatex } from '../src/core/parser';
 import { Atom } from '../src/core/atom-class';
 
 function markupAndError(formula: string): [string, string] {
@@ -18,6 +18,21 @@ function error(expression: string) {
   if (errors.length === 0) return 'no-error';
   return errors[0].code;
 }
+
+describe('Parser progress', () => {
+  test('scanning a long literal keeps making progress', () => {
+    const value = 'a'.repeat(1500);
+    const parser = new Parser([...value]);
+    expect(parser.scanString()).toHaveLength(value.length);
+  });
+
+  test('repeated lookahead that rewinds does not count as progress', () => {
+    const parser = new Parser(['a', 'b']);
+    for (let i = 0; i < 1100; i++) parser.matchKeyword('z');
+    expect(parser.peek()).toBe('a');
+    expect(parser.end()).toBe(true);
+  });
+});
 
 describe('BASIC PARSING', () => {
   test.each([

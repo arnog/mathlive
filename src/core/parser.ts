@@ -16,6 +16,7 @@ import { PlaceholderAtom } from '../atoms/placeholder';
 import { SubsupAtom } from '../atoms/subsup';
 import { TextAtom } from '../atoms/text';
 
+import { splitStyleOptions } from './css-validate';
 import { Mode } from './modes-utils';
 import { joinLatex, tokenize, tokensToString } from './tokenizer';
 import type {
@@ -45,6 +46,7 @@ import { LatexResourceLimitError } from '../public/latex-errors';
 const MAX_LATEX_TOKENS = 100_000;
 const MAX_LATEX_INPUT_LENGTH = 200_000;
 const MAX_LATEX_PARSE_DEPTH = 256;
+const MAX_STALLED_CHECKS = 1_000;
 
 export { LatexResourceLimitError };
 
@@ -123,9 +125,8 @@ export class Parser {
   // Substitutes for `#` tokens.
   private args?: (arg: string) => string | undefined;
 
-  // Counter to prevent deadlock. If `end()` is called too many
-  // times (1,000) in a row for the same token, bail.
-  private endCount = 0;
+  private furthestIndex = -1;
+  private stalledChecks = 0;
 
   private contextDepth = 0;
 
@@ -172,6 +173,14 @@ export class Parser {
       remainingTokens: MAX_LATEX_TOKENS,
       parseDepth: 1,
     };
+    // Charge every token stream once, including the initial validation pass
+    // and any nested macro expansions that share its budget.
+    this.resourceBudget.remainingTokens -= tokens.length;
+    if (this.resourceBudget.remainingTokens < 0) {
+      throw new LatexResourceLimitError(
+        `Maximum LaTeX token budget (${MAX_LATEX_TOKENS}) exceeded`
+      );
+    }
     this.smartFence = this.context.smartFence;
     this.parsingContext = {
       parent: undefined,
@@ -276,11 +285,15 @@ export class Parser {
    * True if we've reached the end of the token stream
    */
   end(): boolean {
-    // To prevent a deadlock, count how many times end() is called without the
-    // index advancing. If it happens more than 1,000 times in a row,
-    // assume something is broken and pretend the stream is finished.
-    this.endCount++;
-    return this.index >= this.tokens.length || this.endCount > 1000;
+    if (this.index >= this.tokens.length) return true;
+    // Lookahead can rewind after get(), and other scanners advance without
+    // get(). Reset the stall guard only when we reach a new position.
+    if (this.index > this.furthestIndex) {
+      this.furthestIndex = this.index;
+      this.stalledChecks = 0;
+      return false;
+    }
+    return ++this.stalledChecks > MAX_STALLED_CHECKS;
   }
 
   next(): void {
@@ -288,7 +301,6 @@ export class Parser {
   }
 
   get(): Token {
-    this.endCount = 0;
     return this.index < this.tokens.length ? this.tokens[this.index++] : '';
   }
 
@@ -1559,18 +1571,9 @@ export class Parser {
       else if (argType === 'value') result = this.scanArgument('value');
       else if (argType === 'colspec') result = this.scanColspec();
       else if (argType === 'bbox') {
-        // The \bbox command takes a very particular argument:
-        // a comma delimited list of up to three arguments:
-        // a color, a dimension and a string.
-        // Split the string by comma delimited sub-strings, ignoring commas
-        // that may be inside (). For example"x, rgb(a, b, c)" would return
-        // ['x', 'rgb(a, b, c)']
         const bboxParameter: BBoxParameter = {};
-        const list = this.scanString()
-          .toLowerCase()
-          .trim()
-          .split(/,(?![^(]*\)(?:(?:[^(]*\)){2})*[^"]*$)/);
-        for (const element of list) {
+        const options = this.scanString().toLowerCase().trim();
+        for (const element of splitStyleOptions(options)) {
           const m = element.match(/^\s*([\d.]+)\s*([a-z]{2})/);
           if (m) {
             bboxParameter.padding = {
@@ -1991,12 +1994,6 @@ export function parseLatex(
   }
 
   const tokens = tokenize(s, args);
-  resourceBudget.remainingTokens -= tokens.length;
-  if (resourceBudget.remainingTokens < 0) {
-    throw new LatexResourceLimitError(
-      `Maximum LaTeX token budget (${MAX_LATEX_TOKENS}) exceeded`
-    );
-  }
 
   resourceBudget.parseDepth += 1;
   try {
@@ -2026,11 +2023,6 @@ export function validateLatex(
     );
   }
   const tokens = tokenize(s, null);
-  if (tokens.length > MAX_LATEX_TOKENS) {
-    throw new LatexResourceLimitError(
-      `Maximum LaTeX token budget (${MAX_LATEX_TOKENS}) exceeded`
-    );
-  }
   const parser = new Parser(tokens, options?.context, {
     mathstyle: 'displaystyle',
     parseMode: options?.parseMode ?? 'math',
