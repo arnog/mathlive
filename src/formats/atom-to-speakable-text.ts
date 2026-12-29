@@ -212,19 +212,19 @@ function atomsAsPotentialText(
 }
 
 function emph(s: string) {
-  return globalThis.MathfieldElement.textToSpeechMarkup
+  return globalThis.MathfieldElement?.textToSpeechMarkup
     ? `<emphasis>${s}</emphasis>`
     : s;
 }
 
 function pause(ms: number): string {
-  return globalThis.MathfieldElement.textToSpeechMarkup
+  return globalThis.MathfieldElement?.textToSpeechMarkup
     ? `<break time="${ms}ms"/>`
     : '';
 }
 
 function ordinal(value: string): string {
-  return globalThis.MathfieldElement.textToSpeechMarkup
+  return globalThis.MathfieldElement?.textToSpeechMarkup
     ? `<say-as interpret-as="ordinal">${value}</say-as>`
     : value;
 }
@@ -280,7 +280,7 @@ function atomsToSpeakableFragment(
  */
 function speechText(value: string | undefined): string {
   if (!value) return '';
-  if (!globalThis.MathfieldElement.textToSpeechMarkup) return value;
+  if (!globalThis.MathfieldElement?.textToSpeechMarkup) return value;
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -291,7 +291,7 @@ function atomToSpeakableFragment(
   mode: 'text' | 'math',
   atom: undefined | Atom | readonly Atom[]
 ): string {
-  const markup = globalThis.MathfieldElement.textToSpeechMarkup;
+  const markup = globalThis.MathfieldElement?.textToSpeechMarkup;
   const pronunciation = markup ? PRONUNCIATION : PLAIN_PRONUNCIATION;
 
   function letter(c: string): string {
@@ -761,7 +761,11 @@ function atomToSpeakableFragment(
  */
 export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
   const mfe = globalThis.MathfieldElement;
-  if (mfe.textToSpeechRules === 'sre' && ('sre' in window || 'SRE' in window)) {
+  if (
+    mfe?.textToSpeechRules === 'sre' &&
+    typeof window !== 'undefined' &&
+    ('sre' in window || 'SRE' in window)
+  ) {
     const mathML = toMathML(atoms);
     if (mathML) {
       if (mfe.textToSpeechMarkup) {
@@ -806,7 +810,7 @@ export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
 
   let result = atomToSpeakableFragment('math', atoms);
 
-  if (mfe.textToSpeechMarkup === 'ssml') {
+  if (mfe?.textToSpeechMarkup === 'ssml') {
     let prosody = '';
     if (mfe.speechEngineRate)
       prosody = '<prosody rate="' + mfe.speechEngineRate + '">';
@@ -821,7 +825,7 @@ export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
       (prosody ? '</prosody>' : '') +
       '</amazon:auto-breaths>' +
       '</speak>';
-  } else if (mfe.textToSpeechMarkup === 'mac' && osPlatform() === 'macos') {
+  } else if (mfe?.textToSpeechMarkup === 'mac' && osPlatform() === 'macos') {
     // Convert SSML to Mac markup
     result = result
       .replace(/<mark([^/]*)\/>/g, '')
@@ -832,7 +836,7 @@ export function atomToSpeakableText(atoms: Atom | readonly Atom[]): string {
       .replace(/<\/say-as>/g, '');
   } else {
     // Fall back to plain text for unsupported markup modes.
-    if (mfe.textToSpeechMarkup) result = speechMarkupToText(result);
+    if (mfe?.textToSpeechMarkup) result = speechMarkupToText(result);
     result = result.replace(/\s{2,}/g, ' ');
   }
 

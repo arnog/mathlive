@@ -7,18 +7,7 @@ function equalSpeech(latex: string, speech: string) {
 }
 
 describe('SPEAKABLE TEXT', () => {
-  beforeAll(() => {
-    // The speech options are read from the `MathfieldElement` class, which
-    // is not available outside of the browser
-    (globalThis as any).MathfieldElement = {
-      textToSpeechRules: 'mathlive',
-      textToSpeechMarkup: '',
-    };
-  });
-  afterAll(() => {
-    delete (globalThis as any).MathfieldElement;
-  });
-
+  // Exercise the SSR entry point without a browser or MathfieldElement.
   equalSpeech('\\vec{x}', "vector 'X'");
 
   // Issue #3183
