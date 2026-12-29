@@ -1,4 +1,4 @@
-import { convertLatexToSpeakableText } from '../src/public/mathlive-ssr';
+import { convertLatexToSpeakableText } from '../src/formats/conversion';
 
 function equalSpeech(latex: string, speech: string) {
   test(latex, () => {
@@ -7,7 +7,6 @@ function equalSpeech(latex: string, speech: string) {
 }
 
 describe('SPEAKABLE TEXT', () => {
-  // Exercise the SSR entry point without a browser or MathfieldElement.
   equalSpeech('\\vec{x}', "vector 'X'");
 
   // Issue #3183

@@ -2,7 +2,7 @@ import {
   convertLatexToMathMl,
   convertLatexToMarkup,
   validateLatex,
-} from '../src/public/mathlive-ssr';
+} from '../src/formats/conversion';
 import { SubsupAtom } from '../src/atoms/subsup';
 
 describe('nested script layout (#3147)', () => {

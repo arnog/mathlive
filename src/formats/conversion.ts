@@ -1,84 +1,34 @@
-/**
- * Server-side rendering exports.
- *
- * These functions do not require a DOM environment and can
- * be used from a server-side environment.
- *
- */
-
 import '../core/math-environment';
 
 import { Atom } from '../core/atom-class';
 
 import '../latex-commands/definitions';
 
-import { toMathML } from '../formats/atom-to-math-ml';
+import { toMathML } from './atom-to-math-ml';
 import { Box, coalesce, makeStruts } from '../core/box';
 import { Context } from '../core/context';
-import { parseLatex } from '../core/parser';
-export { LatexResourceLimitError } from './latex-errors';
-import { atomToSpeakableText } from '../formats/atom-to-speakable-text';
-import { validateLatex as validateLatexInternal } from '../core/parser';
+import {
+  parseLatex,
+  validateLatex as validateLatexInternal,
+} from '../core/parser';
+import { atomToSpeakableText } from './atom-to-speakable-text';
 
-import { atomToAsciiMath } from '../formats/atom-to-ascii-math';
-import { parseMathString } from '../formats/parse-math-string';
+import { atomToAsciiMath } from './atom-to-ascii-math';
+import { parseMathString } from './parse-math-string';
 
-import type { LatexSyntaxError, ParseMode } from './core-types';
+import type { LatexSyntaxError, ParseMode } from '../public/core-types';
 
 import '../core/modes';
 import { getDefaultContext } from '../core/context-utils';
 import { applyInterBoxSpacing } from '../core/inter-box-spacing';
-import { LayoutOptions } from './options';
+import { LayoutOptions } from '../public/options';
 import { ContextInterface } from 'core/types';
 import {
   getMacroDefinition,
   normalizeMacroDictionary,
 } from '../latex-commands/definitions';
 
-/**
- * Convert a LaTeX string to a string of HTML markup.
- *
- * :::info[Note]
- *
- * This function does not interact with the DOM. It does not load fonts or
- * inject stylesheets in the document. It can safely be used on the server side.
- * :::
- *
- * To get the output of this function to correctly display
- * in a document, use the mathlive static style sheet by adding the following
- * to the `<head>` of the document:
- *
- * ```html
- * <link
- *  rel="stylesheet"
- *  href="https://cdn.jsdelivr.net/npm/mathlive/mathlive-static.css"
- * />
- * ```
- *
- * or
- *
- * ```html
- * <link
- *  rel="stylesheet"
- *  href="https://unpkg.com/mathlive/mathlive-static.css"
- * />
- * ```
- *
- *
- *
- * @param text A string of valid LaTeX. It does not have to start
- * with a mode token such as `$$` or `\(`.
- *
- * @param options.defaultMode If `"displaystyle"` the "display" mode of TeX
- * is used to typeset the formula, which is most appropriate for formulas that are
- * displayed in a standalone block.
- *
- * If `"textstyle"` is used, the "text" mode of TeX is used, which is most
- * appropriate when displaying math "inline" with other text (on the same line).
- *
- * @category Conversion
- * @keywords convert, latex, markup
- */
+// Internal rendering helpers for the editor and static components.
 export function convertLatexToMarkup(
   text: string,
   options?: Partial<LayoutOptions>

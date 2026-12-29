@@ -1,5 +1,5 @@
 /**
- * Math environment is a collection of settings that are used to configure the math rendering and thay may apply even when there is no mathfield (i.e. in SSR).
+ * Rendering settings shared by mathfields and static math.
  */
 export const _MathEnvironment: {
   fractionNavigationOrder: 'denominator-numerator' | 'numerator-denominator';

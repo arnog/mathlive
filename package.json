@@ -19,31 +19,22 @@
     "./fonts.css": "./mathlive-fonts.css",
     "./static.css": "./mathlive-static.css",
     ".": {
+      "types": "./types/mathlive.d.ts",
       "browser": {
         "production": {
-          "types": "./types/mathlive.d.ts",
           "import": "./mathlive.min.mjs",
           "require": "./mathlive.min.js"
         },
         "development": {
-          "types": "./types/mathlive.d.ts",
           "import": "./mathlive.mjs",
           "require": "./mathlive.js"
         }
       },
-      "node": {
-        "types": "./types/mathlive-ssr.d.ts",
-        "import": "./mathlive-ssr.min.mjs"
-      },
+      "node": null,
       "default": {
-        "types": "./types/mathlive.d.ts",
         "import": "./mathlive.min.mjs",
         "require": "./mathlive.min.js"
       }
-    },
-    "./ssr": {
-      "types": "./types/mathlive-ssr.d.ts",
-      "import": "./mathlive-ssr.min.mjs"
     }
   },
   "repository": {

@@ -12,7 +12,7 @@ import {
   convertAsciiMathToLatex,
   convertLatexToSpeakableText,
   convertLatexToMathMl,
-} from './mathlive-ssr';
+} from '../formats/conversion';
 import { mathJsonToLatex } from '../formats/math-json-to-latex';
 import type { LayoutOptions } from './options';
 import type { Expression } from './core-types';

@@ -59,7 +59,6 @@ echo -e  $LINECLEAR$BASENAME$CHECK${DIM}"Cleaning output directories"$RESET
 #
 printf "$BASENAME${DOT}Building TypeScript declaration files (.d.ts)"
 npx tsc --project ./tsconfig.json --declaration --emitDeclarationOnly  --outDir ./declarations
-# npx tsc ./src/public/mathlive-ssr.ts --moduleResolution nodenext --target es2020 --module esnext --lib es2020,dom,dom.iterable,scripthost --declaration --emitDeclarationOnly  --typeRoots ./src/public --outDir ./declarations
 mkdir ./dist/types
 mv ./declarations/src/public/* ./dist/types
 rm -rf ./declarations

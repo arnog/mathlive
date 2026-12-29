@@ -1,4 +1,4 @@
-import { convertLatexToMathMl } from '../src/public/mathlive-ssr';
+import { convertLatexToMathMl } from '../src/formats/conversion';
 
 test.each(['\\ne', '\\neq'])(
   '%s exports a literal inequality sign',

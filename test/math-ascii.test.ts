@@ -1,7 +1,7 @@
 import {
   convertLatexToAsciiMath,
   convertAsciiMathToLatex,
-} from '../src/public/mathlive-ssr';
+} from '../src/formats/conversion';
 
 function equalASCIIMath(latex: string, ascii: string) {
   test(latex, () => {

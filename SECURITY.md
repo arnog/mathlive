@@ -5,6 +5,13 @@
 Security updates are provided for the last published version and the version in
 the main branch.
 
+## Runtime support
+
+MathLive supports browser use only. Applications that render pages on a
+server should import MathLive on the client. Please report browser hangs
+caused by parsing or displaying untrusted math through the private channel
+below.
+
 ## Reporting a Vulnerability
 
 Please do not file a public issue for an undisclosed vulnerability.

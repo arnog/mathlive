@@ -13,7 +13,7 @@ import {
   convertLatexToMarkup,
   convertLatexToMathMl,
   convertLatexToSpeakableText,
-} from './public/mathlive-ssr';
+} from './formats/conversion';
 import { mathJsonToLatex } from './formats/math-json-to-latex';
 
 import './public/math-static-elements';
@@ -127,7 +127,7 @@ export function renderMathInElement(
   const el = getElement(element);
   if (!el) return;
 
-  const optionsPrivate: StaticRenderOptionsPrivate = options ?? {};
+  const optionsPrivate: StaticRenderOptionsPrivate = { ...options };
   optionsPrivate.renderToMarkup ??= convertLatexToMarkup;
   optionsPrivate.renderToMathML ??= convertLatexToMathMl;
   optionsPrivate.renderToSpeakableText ??= convertLatexToSpeakableText;

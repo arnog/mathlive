@@ -72,6 +72,13 @@ Both static components:
 
 ## 🚀 Quick Start
 
+MathLive requires a browser. If your framework renders pages on the server,
+load MathLive in a client-side lifecycle hook with `await import('mathlive')`.
+Use `<math-span>` or `<math-div>` to display formulas. Set `format="ascii-math"`
+for AsciiMath input. For an existing mathfield, read `mf.errors` for syntax
+errors and use `mf.getValue('math-ml')`, `mf.getValue('ascii-math')`, or
+`mf.getValue('spoken')` to export its contents.
+
 Install and import the component bundle:
 
 ```bash

@@ -52,8 +52,8 @@ import { defaultInsertStyleHook } from '../editor-mathfield/styling';
 import { _MathEnvironment } from '../core/math-environment';
 
 if (!isBrowser()) {
-  console.error(
-    `MathLive {{SDK_VERSION}}: this version of the MathLive library is for use in the browser. A subset of the API is available on the server side in the "mathlive-ssr" library. If using server side rendering (with React for example) you may want to do a dynamic import of the MathLive library inside a \`useEffect()\` call.`
+  throw new Error(
+    'MathLive requires a browser. Import it on the client after the DOM is available.'
   );
 }
 

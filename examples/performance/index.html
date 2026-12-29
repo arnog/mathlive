@@ -96,29 +96,30 @@
         <div class="buttonbar">
             <div><button class="primary" id="run-button">Run</button></div>
         </div>
-        <div id="counter"></div>
+        <math-div id="counter"></math-div>
         <div id="result"></div>
 
         <h2>Slider</h2>
 
         <div>
             <input type="range" min="1" max="10000" value="3" class="slider" id="slider" />
-            <span id="slider-output"></span>
+            <math-span id="slider-output"></math-span>
         </div>
     </main>
 
     <script type="module">
-        import { convertLatexToMarkup } from '/dist/mathlive.mjs';
+        import '/dist/mathlive.mjs';
 
         document
             .getElementById('run-button')
             .addEventListener('click', () => {
                 document.getElementById('run-button').innerHTML =
                     'Running...';
-                let el = document.getElementById('counter');
+                const el = document.getElementById('counter');
                 const start = performance.now();
-                for (let i = 0; i <= 10000; i++) {
-                    el.innerHTML = convertLatexToMarkup('n = ' + i);
+                for (let i = 1; i <= 10000; i++) {
+                    el.textContent = 'n = ' + i;
+                    el.render();
                 }
                 const end = performance.now();
                 document.getElementById('result').innerHTML =
@@ -135,11 +136,8 @@
             .getElementById('slider')
             .addEventListener('input', (el) => {
                 window.requestAnimationFrame(() => {
-                    document.getElementById(
-                        'slider-output'
-                    ).innerHTML = convertLatexToMarkup(
-                        'n = ' + el.target.value
-                    );
+                    document.getElementById('slider-output').textContent =
+                        'n = ' + el.target.value;
                 });
             });
     </script>

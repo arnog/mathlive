@@ -85,14 +85,22 @@
         spellcheck="false"
         value="\enclose{roundedbox}[1px solid red]{\left(\frac{x+1}{x-1}\right)^2}"
       />
-      <div id="custom"></div>
+      <h2>Custom formula (current build)</h2>
+      <div>a <math-span id="custom" mode="displaystyle"></math-span> b</div>
       <div id="samples"></div>
     </main>
 
     <script type="module">
-      import { convertLatexToMarkup as convertAfter } from "/dist/mathlive.mjs";
+      import "/dist/mathlive.mjs";
 
-      // The version published on npm, before the fix
+      const input = document.getElementById("custom-latex");
+      const custom = document.getElementById("custom");
+      custom.textContent = input.value;
+      input.addEventListener("input", () => {
+        custom.textContent = input.value;
+      });
+
+      // Only the fixed comparison samples use the historical npm bundle.
       const BEFORE_VERSION = "0.111.1";
       const { convertLatexToMarkup: convertBefore } = await import(
         `https://cdn.jsdelivr.net/npm/mathlive@${BEFORE_VERSION}/mathlive-ssr.min.mjs`
@@ -130,7 +138,7 @@
         try {
           return convert(latex);
         } catch (e) {
-          return `<span class="error">${e.message}</span>`;
+          return `<span class="error">${escapeHtml(e.message)}</span>`;
         }
       }
 
@@ -138,7 +146,7 @@
         return `<tr>
           <th>${label}</th>
           <td class="formula">a ${render(convertBefore, latex)} b</td>
-          <td class="formula">a ${render(convertAfter, latex)} b</td>
+          <td class="formula">a <math-span mode="displaystyle">${escapeHtml(latex)}</math-span> b</td>
         </tr>`;
       }
 
@@ -167,15 +175,6 @@
           )
       ).join("");
 
-      const input = document.getElementById("custom-latex");
-      const renderCustom = () => {
-        document.getElementById("custom").innerHTML = table(
-          "Custom formula",
-          row("", input.value)
-        );
-      };
-      input.addEventListener("input", renderCustom);
-      renderCustom();
     </script>
   </body>
 </html>

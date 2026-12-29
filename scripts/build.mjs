@@ -86,16 +86,6 @@ build({
 
 build({
   ...BUILD_OPTIONS,
-  entryPoints: ['./src/public/mathlive-ssr.ts'],
-  drop: ['debugger'],
-  pure: ['console.assert', 'console.log'],
-  outfile: './dist/mathlive-ssr.min.mjs',
-  format: 'esm',
-  minify: true,
-});
-
-build({
-  ...BUILD_OPTIONS,
   entryPoints: ['./src/vue-mathlive.js'],
   outfile: './dist/vue-mathlive.mjs',
   format: 'esm',

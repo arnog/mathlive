@@ -14,7 +14,7 @@ import { gFontsState } from '../core/fonts';
 import { Context } from '../core/context';
 import { Atom } from '../core/atom-class';
 import { applyInterBoxSpacing } from '../core/inter-box-spacing';
-import { convertLatexToMarkup } from '../public/mathlive';
+import { convertLatexToMarkup } from '../formats/conversion';
 import { hashCode } from '../common/hash-code';
 import { ModeEditor } from './mode-editor';
 

@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Breaking Changes
+
+- MathLive now runs only in the browser. The Node.js entry point and
+  `mathlive/ssr` have been removed. In applications with server-rendered
+  pages, load `mathlive` on the client with `await import('mathlive')`.
+- Removed the standalone `convertLatexToMarkup()`, `convertLatexToMathMl()`,
+  `convertLatexToSpeakableText()`, `convertLatexToAsciiMath()`,
+  `convertAsciiMathToLatex()`, and `validateLatex()` exports. Use `<math-span>`
+  or `<math-div>` for display, including `format="ascii-math"` for AsciiMath
+  input. On a mathfield, use `getValue()` with the desired output format
+  and read `errors` for syntax diagnostics.
+
+### Security
+
+- Fixed two parser hangs when reading numeric and optional arguments.
+
 ### New Features
 
 - Use `\substack` and the `subarray` environment for multiline limits, such
@@ -33,8 +49,6 @@
 
 ### Conversion and Accessibility
 
-- In Node, `convertLatexToSpeakableText()` now returns plain speech without
-  requiring the browser's `MathfieldElement` class.
 - **#3139**, **#3121** Unrecognized ASCIIMath input no longer overflows the
   stack. MathML uses an XML-compatible not-equal sign, preserves barless
   fractions and keeps implicit multiplication and function application

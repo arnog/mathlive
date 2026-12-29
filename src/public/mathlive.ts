@@ -40,7 +40,7 @@ export * from './core-types';
 export * from './options';
 export * from './mathfield';
 export * from './mathfield-element';
-export * from './mathlive-ssr';
+export { LatexResourceLimitError } from './latex-errors';
 export * from './virtual-keyboard';
 export * from './math-static-elements';
 

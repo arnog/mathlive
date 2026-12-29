@@ -145,7 +145,7 @@
     </main>
 
     <script type="module">
-      import { convertLatexToMarkup } from '/dist/mathlive.mjs';
+      import { renderMathInElement } from '/dist/mathlive.mjs';
       // import 'https://unpkg.com/mathlive?module';
       import * as htmlToImage from './html-to-image/index.mjs';
 
@@ -160,9 +160,8 @@
 
       document.getElementById('save-to-png').addEventListener('click', (ev) => {
         const div = document.getElementById('output');
-        div.innerHTML = convertLatexToMarkup(
-          document.getElementById('mf').value
-        );
+        div.textContent = '$$' + mf.value + '$$';
+        renderMathInElement(div, { renderAccessibleContent: '' });
         htmlToImage.toPng(div).then((data) => {
           var link = document.createElement('a');
           link.download = 'formula.png';

@@ -1,5 +1,5 @@
 import { MenuItem } from '../public/ui-menu-types';
-import { convertLatexToMarkup } from 'public/mathlive-ssr';
+import { convertLatexToMarkup } from '../formats/conversion';
 import { localize } from 'core/l10n';
 import { ModeEditor } from 'editor-mathfield/mode-editor';
 import { setEnvironment } from 'editor-model/array';

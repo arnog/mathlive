@@ -1,9 +1,8 @@
 import {
   convertLatexToMathMl,
   convertLatexToMarkup,
-  convertLatexToMathMl,
   validateLatex,
-} from '../src/public/mathlive-ssr';
+} from '../src/formats/conversion';
 import { parseLatex } from '../src/core/parser';
 import { Atom } from '../src/core/atom-class';
 

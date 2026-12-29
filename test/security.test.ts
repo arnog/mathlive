@@ -2,7 +2,7 @@ import {
   convertLatexToMarkup,
   convertLatexToMathMl,
   validateLatex,
-} from '../src/public/mathlive-ssr';
+} from '../src/formats/conversion';
 
 //
 // Validate that unsecure content is blocked

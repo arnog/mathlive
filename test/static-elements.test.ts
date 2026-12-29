@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { convertLatexToMarkup, convertAsciiMathToLatex } from '../src/public/mathlive-ssr';
+import { convertLatexToMarkup, convertAsciiMathToLatex } from '../src/formats/conversion';
 import { mathJsonToLatex } from '../src/formats/math-json-to-latex';
 
 describe('Static Elements Rendering Functions', () => {

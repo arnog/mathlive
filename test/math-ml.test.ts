@@ -1,4 +1,4 @@
-import { convertLatexToMathMl } from '../src/public/mathlive-ssr';
+import { convertLatexToMathMl } from '../src/formats/conversion';
 
 describe('MathML function application', () => {
   const argument = '<mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow>';
