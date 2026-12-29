@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import type { MathfieldElement } from '../../src/public/mathfield-element';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dist/playwright-test-page/');
@@ -147,16 +148,33 @@ test('keyboard sink has a default name', async ({ page }) => {
   await expect(sink(page, 'mf-1')).toHaveAccessibleName('math input field');
 });
 
-test('keyboard sink name includes the content after a focus', async ({
+test('focus and cursor movement announce plain spoken math', async ({
   page,
 }) => {
   await addMarkup(
     page,
-    '<math-field id="a11y-7" aria-label="Your answer">x</math-field>'
+    '<math-field id="a11y-7" aria-label="Your answer">x+1</math-field>'
   );
-  await page.locator('#a11y-7').evaluate((mf: HTMLElement) => mf.focus());
-  // The spoken form of the content is appended to the name
-  await expect(sink(page, 'a11y-7')).toHaveAccessibleName(/^Your answer: \S/);
+  const field = page.locator('#a11y-7');
+  await field.evaluate((mf: MathfieldElement) => mf.focus());
+  await expect(sink(page, 'a11y-7')).toHaveAccessibleName(
+    "Your answer: 'X' plus 1"
+  );
+  await expect(sink(page, 'a11y-7')).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await expect(field.getByRole('status')).toHaveText('plus');
+});
+
+test('spoken text preserves literal angle brackets in the formula', async ({
+  page,
+}) => {
+  const field = page.locator('#mf-1');
+  const spoken = await field.evaluate((mf: MathfieldElement) => {
+    mf.value = String.raw`\text{a<b>c}+1`;
+    return mf.getValue('spoken-text');
+  });
+  expect(spoken.trim()).toBe('a<b>c plus 1');
 });
 
 // The host role and name are set with ElementInternals, which can't be read
