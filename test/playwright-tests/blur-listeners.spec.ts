@@ -73,16 +73,17 @@ test('moving the focus through mathfields leaves one restore armed', async ({
 });
 
 test('explicit blur cancels a pending native restore', async ({ page }) => {
-  const field = page.locator('#mf-1');
-  await field.focus();
-  await expect
-    .poll(() => field.evaluate((mf) => !!mf.shadowRoot?.activeElement))
-    .toBe(true);
-  await field.evaluate((mf) =>
-    (mf.shadowRoot!.activeElement as HTMLElement).blur()
-  );
+  await page.evaluate(async () => {
+    const mf = document.createElement('math-field');
+    mf.id = 'restore-test';
+    document.body.appendChild(mf);
+    mf.focus();
+    // Wait for the deferred keyboard focus before simulating a native blur.
+    await new Promise((r) => setTimeout(r, 150));
+    (mf.shadowRoot!.activeElement as HTMLElement).blur();
+  });
   expect(await armedListeners(page)).toBe(2);
-  await field.evaluate((mf) => mf.blur());
+  await page.locator('#restore-test').evaluate((mf) => mf.blur());
   expect(await armedListeners(page)).toBe(0);
 });
 
