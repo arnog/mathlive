@@ -86,3 +86,21 @@ describe('ASCII MATH', function () {
   expect(convertAsciiMathToLatex('(1/2)')).toBe('\\left(\\frac{1}{2}\\right)');
   expect(convertAsciiMathToLatex('1/2sin x')).toBe('\\frac{1}{2}\\sin x');
 });
+
+describe('ASCII MATH with unrecognized input', function () {
+  test.each([
+    ['\\', '\\'],
+    ['x\\', 'x\\'],
+    ['\\{x\\}', '\\{x\\}'],
+    ['a \\rightarrow b', 'a\\rightarrow b'],
+    ['\\left(x\\right)', '\\left(x\\right)'],
+    ['say "hi', 'say"hi'],
+  ])('%s', (ascii, latex) => {
+    expect(convertAsciiMathToLatex(ascii)).toBe(latex);
+  });
+
+  test('escaped braces survive a round trip', () => {
+    const ascii = convertLatexToAsciiMath('\\left\\{x\\right\\}');
+    expect(convertAsciiMathToLatex(ascii)).toBe('\\{x\\}');
+  });
+});
