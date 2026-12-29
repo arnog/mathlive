@@ -29,6 +29,8 @@
 
 ### Conversion and Accessibility
 
+- In Node, `convertLatexToSpeakableText()` now returns plain speech without
+  requiring the browser's `MathfieldElement` class.
 - **#3139**, **#3121** Unrecognized ASCIIMath input no longer overflows the
   stack. MathML uses an XML-compatible not-equal sign, preserves barless
   fractions and keeps implicit multiplication and function application
