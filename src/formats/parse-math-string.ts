@@ -69,7 +69,8 @@ function parseMathExpression(
   s: string,
   options: {
     inlineShortcuts?: InlineShortcutDefinitions;
-  }
+  },
+  afterSlash = false
 ): string {
   s = s.trim();
   if (!s) return '';
@@ -137,11 +138,16 @@ function parseMathExpression(
   if (m) {
     return `${paddedShortcut(m[1], inlineShortcuts)}${parseMathExpression(
       m[2],
-      options
+      options,
+      m[1] === '/'
     )}`;
   }
 
-  if (/^([fgh])[^a-zA-Z]/.test(s)) {
+  // Let simple fractions like a/b and f/g reach the fraction parser.
+  // Don't detach a script or function argument, or regroup a/b/c.
+  const isSimpleFraction =
+    !afterSlash && /^[a-zA-Z]\/(?:[a-zA-Z]|\d+)\s*(?:$|[+\-*=<>;,])/.test(s);
+  if (!isSimpleFraction && /^([fgh])[^a-zA-Z]/.test(s)) {
     // This could be a function...
     const { rest, match } = parseMathArgument(s.slice(1), {
       inlineShortcuts,
@@ -154,7 +160,7 @@ function parseMathExpression(
   }
 
   m = s.match(/^([a-zA-Z]+)(.*)/);
-  if (m) {
+  if (m && !isSimpleFraction) {
     // Some alphabetical string...
     // Could be a function name (sin) or symbol name (alpha)
     return (

@@ -87,6 +87,26 @@ describe('ASCII MATH', function () {
   expect(convertAsciiMathToLatex('1/2sin x')).toBe('\\frac{1}{2}\\sin x');
 });
 
+describe('ASCII MATH fractions with a letter numerator', () => {
+  test.each([
+    ['a/b', '\\frac{a}{b}'],
+    ['f/g', '\\frac{f}{g}'],
+    ['X/2+1', '\\frac{X}{2}+1'],
+    ['a/b + c/d', '\\frac{a}{b}+\\frac{c}{d}'],
+    ['a/b^2', 'a/b^{2}'],
+    ['a/b_2', 'a/b_{2}'],
+    ['a/f(x)', 'a/f\\left(x\\right)'],
+    ['a/b/c', 'a/b/c'],
+    ['a/b/c/d', 'a/b/c/d'],
+    ['a/alpha+1', 'a/\\alpha +1'],
+    ['a//b', 'a\\slash b'],
+    ['a/', 'a/'],
+    ['alpha/beta', '\\alpha /\\beta '],
+  ])('%s', (ascii, latex) => {
+    expect(convertAsciiMathToLatex(ascii)).toBe(latex);
+  });
+});
+
 describe('ASCII MATH with unrecognized input', function () {
   test.each([
     ['\\', '\\'],
