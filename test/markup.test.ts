@@ -3,6 +3,32 @@ import {
   convertLatexToMarkup,
   validateLatex,
 } from '../src/public/mathlive-ssr';
+import { SubsupAtom } from '../src/atoms/subsup';
+
+describe('nested script layout (#3147)', () => {
+  test.each(['group', 'fence', 'size'])('%s', (kind) => {
+    const depth = 8;
+    let formula = 'x';
+    for (let i = 0; i < depth; i++) {
+      const size = i % 2 ? '\\Huge' : '\\small';
+      if (kind === 'size') formula = '{' + size + ' ' + formula + '}^2';
+      else if (kind === 'fence') formula = '\\left(' + formula + '\\right)^2';
+      else formula = '{' + formula + '}^2';
+    }
+
+    // Count work, not elapsed time. Rendering each base twice used to
+    // produce 255 script layouts at depth eight.
+    const render = jest.spyOn(SubsupAtom.prototype, 'render');
+    try {
+      expect(convertLatexToMarkup(formula)).toContain('ML__latex');
+      const count = render.mock.calls.length;
+      expect(count).toBeGreaterThanOrEqual(depth);
+      expect(count).toBeLessThanOrEqual(kind === 'size' ? depth ** 2 : depth);
+    } finally {
+      render.mockRestore();
+    }
+  });
+});
 
 function markupAndError(formula: string): [string, string] {
   const markup = convertLatexToMarkup(formula, { defaultMode: 'math' });

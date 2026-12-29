@@ -9,6 +9,7 @@ import type {
   MacroDefinition,
   DimensionUnit,
 } from '../public/core-types';
+import type { Atom } from './atom-class';
 import type { ContextInterface, BoxInterface, FontMetrics } from './types';
 import { validateCssColor } from './css-validate';
 
@@ -19,6 +20,8 @@ import { getDefaultContext } from './context-utils';
 
 // Using boxes and glue in TeX and LaTeX:
 // https://www.math.utah.edu/~beebe/reports/2009/boxes.pdf
+
+type ScriptMetrics = Pick<BoxInterface, 'height' | 'depth'>;
 
 type AtomIdsSettings = {
   // **overrideID** If not undefined, unique IDs should be generated for each
@@ -64,6 +67,10 @@ export class Context implements ContextInterface {
   // The parent context is used to access inherited properties, namely,
   // registers
   readonly parent?: Context;
+
+  // Script bases may need measuring again at a different font size or
+  // mathstyle. Share only dimensions within this layout, never mutable boxes.
+  private readonly scriptMetrics: Map<string, WeakMap<Atom, ScriptMetrics>>;
 
   readonly registers: Registers;
 
@@ -125,6 +132,7 @@ export class Context implements ContextInterface {
       this.registers = template.registers;
     }
 
+    this.scriptMetrics = this.parent?.scriptMetrics ?? new Map();
     if (template.atomIdsSettings)
       this.atomIdsSettings = { ...template.atomIdsSettings };
     this.renderPlaceholder = template.renderPlaceholder;
@@ -200,6 +208,26 @@ export class Context implements ContextInterface {
     this.getMacro = template.getMacro;
 
     console.assert(this.parent !== undefined || this.registers !== undefined);
+  }
+
+  private get scriptStyleKey(): string {
+    return this.size + ':' + this.mathstyle.id;
+  }
+
+  getScriptMetrics(base: Atom): ScriptMetrics | undefined {
+    return this.scriptMetrics.get(this.scriptStyleKey)?.get(base);
+  }
+
+  setScriptMetrics(base: Atom, box: BoxInterface | null): ScriptMetrics {
+    const key = this.scriptStyleKey;
+    let metrics = this.scriptMetrics.get(key);
+    if (!metrics) {
+      metrics = new WeakMap();
+      this.scriptMetrics.set(key, metrics);
+    }
+    const dimensions = { height: box?.height ?? 0, depth: box?.depth ?? 0 };
+    metrics.set(base, dimensions);
+    return dimensions;
   }
 
   makeID(): string | undefined {

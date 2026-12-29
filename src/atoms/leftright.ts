@@ -234,7 +234,9 @@ function upgradeMiddle(
       boxes[i].htmlStyle = child.htmlStyle;
       boxes[i].attributes = child.attributes;
       boxes[i].cssProperties = child.cssProperties;
-    } else if (child.children)
+    } else if (child.children && !/\bML__left-right\b/.test(child.classes)) {
+      // Nested fences have already sized their own middle delimiters.
       upgradeMiddle(child.children, atom, context, height, depth);
+    }
   }
 }

@@ -46,9 +46,17 @@ export class SubsupAtom extends Atom {
     // The box type of a `subsup` atom is 'supsub' as it doesn't
     // have any special INTER_BOX_SPACING with its attached atom (previous box)
 
-    const phantomCtx = new Context({ parent: context, isPhantom: true });
     const leftSibling = this.leftSibling;
-    const base = leftSibling.render(phantomCtx) ?? new Box(null);
+    let base = context.getScriptMetrics(leftSibling);
+    if (!base) {
+      // At a style boundary, measure once in the script's own context.
+      // Outer scripts can revisit this subtree during the same layout.
+      const phantomCtx = new Context({ parent: context, isPhantom: true });
+      base = context.setScriptMetrics(
+        leftSibling,
+        leftSibling.render(phantomCtx)
+      );
+    }
     const phantom = new Box(null);
     phantom.height = base.height;
     phantom.depth = base.depth;

@@ -1200,7 +1200,8 @@ function renderStyleRun(
   } else {
     let digitOrTextStringID = '';
     let lastWasDigit = true;
-    for (const atom of atoms) {
+    for (let i = 0; i < atoms.length; i++) {
+      const atom = atoms[i];
       if (
         context.atomIdsSettings?.groupNumbers &&
         digitOrTextStringID &&
@@ -1209,6 +1210,11 @@ function renderStyleRun(
         context.atomIdsSettings.overrideID = digitOrTextStringID;
 
       const box = atom.render(context);
+
+      // A script measures its base in local em units. A scaled box already
+      // includes its parent's scale and cannot supply those dimensions.
+      if (atoms[i + 1]?.type === 'subsup' && context.scalingFactor === 1)
+        context.setScriptMetrics(atom, box);
 
       if (context.atomIdsSettings)
         context.atomIdsSettings.overrideID = undefined;
