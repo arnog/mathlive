@@ -333,6 +333,10 @@ function atomToSpeakableFragment(
     case '\\underarc':
     case '\\underparen':
       return 'arc under ' + atomToSpeakableFragment(mode, atom.body);
+    case '\\overline':
+      return 'line over ' + atomToSpeakableFragment(mode, atom.body);
+    case '\\underline':
+      return 'line under ' + atomToSpeakableFragment(mode, atom.body);
     case '\\mathop':
       return (
         atomsAsPotentialText(atom.body) ??
@@ -504,7 +508,18 @@ function atomToSpeakableFragment(
       // @todo
       break;
     case 'overunder':
-      // @todo
+      {
+        const OVER_ARROWS = {
+          '\\overrightarrow': 'right arrow over ',
+          '\\overleftarrow': 'left arrow over ',
+          '\\overleftrightarrow': 'left right arrow over ',
+        };
+        // @todo add support for the other over and under annotations
+        if (OVER_ARROWS[command]) {
+          result +=
+            OVER_ARROWS[command] + atomToSpeakableFragment('math', atom.body);
+        }
+      }
       break;
     case 'overlap':
       // @todo
