@@ -125,12 +125,21 @@ function onDelete(
     const atStart =
       (!branch && direction === 'forward') ||
       (branch === 'body' && direction === 'backward');
+    const delimiter = atStart ? atom.leftDelim : atom.rightDelim;
+    const opposite = atStart ? atom.rightDelim : atom.leftDelim;
+    const keepGroup = opposite !== '?' && opposite !== '.';
+    if (branch === 'body' && delimiter === '.' && keepGroup) {
+      // Move past a delimiter that a previous deletion has already hidden.
+      model.position = model.offsetOf(atStart ? atom.leftSibling : atom);
+      return true;
+    }
+
     let pos = atStart
       ? model.offsetOf(atom.firstChild)
       : model.offsetOf(atom.lastChild);
 
     if (atStart) {
-      if (atom.rightDelim !== '?' && atom.rightDelim !== '.') {
+      if (keepGroup) {
         atom.leftDelim = '.';
         atom.isDirty = true;
       } else {
@@ -141,7 +150,7 @@ function onDelete(
         pos--;
       }
     } else {
-      if (atom.leftDelim !== '?' && atom.leftDelim !== '.') {
+      if (keepGroup) {
         atom.rightDelim = '.';
         atom.isDirty = true;
       } else {
