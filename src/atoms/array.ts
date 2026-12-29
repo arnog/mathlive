@@ -719,6 +719,9 @@ export class ArrayAtom extends Atom {
     else if (this.environmentName !== 'lines')
       result.push(`\\begin{${this.environmentName}}`);
 
+    if (this.environmentName === 'alignedat')
+      result.push(`{${this.colCount / 2}}`);
+
     if (
       this.environmentName === 'array' ||
       this.environmentName === 'subarray'

@@ -449,6 +449,7 @@ export type TabularEnvironment =
   | 'align'
   | 'align*'
   | 'aligned'
+  | 'alignedat'
   | 'eqnarray'
   | 'split'
   | 'gather'
