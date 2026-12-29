@@ -62,8 +62,29 @@ test('nested matrix separators belong to the matrix', () => {
   expect(serialize(parseLatex(source)).replace(/\s/g, '')).toBe(source);
 });
 
-test('a missing closing tag is diagnosed without inventing one', () => {
-  const source = String.raw`\begin{alignedat}{1}x&=1`;
-  expect(validateLatex(source)[0].code).toBe('unbalanced-environment');
-  expect(serialize(parseLatex(source))).toBe(source);
+test.each(['', String.raw`\end{alignedat`])(
+  'preserve an incomplete closing tag %s',
+  (end) => {
+    const source = String.raw`\begin{alignedat}{1}x&=1` + end;
+    expect(validateLatex(source)[0].code).toBe('unbalanced-environment');
+    expect(serialize(parseLatex(source))).toBe(source);
+  }
+);
+
+test('a zero gap keeps following brackets in the next cell', () => {
+  const source = String.raw`\begin{alignedat}{1}a\\[0pt][2pt]&b\end{alignedat}`;
+  const latex = serialize(parseLatex(source));
+  const fresh = parseLatex(latex)[0] as ArrayAtom;
+  expect(cells(fresh)).toEqual([
+    ['a', ''],
+    ['[2pt]', 'b'],
+  ]);
+  expect(fresh.rowGaps[0].dimension).toBe(0);
+});
+
+test('small row gaps serialize as decimal dimensions', () => {
+  const source = String.raw`\begin{alignedat}{1}a\\[0.0000001pt]b\end{alignedat}`;
+  const latex = serialize(parseLatex(source));
+  expect(validateLatex(latex)).toEqual([]);
+  expect((parseLatex(latex)[0] as ArrayAtom).rowGaps[0].dimension).toBe(1e-7);
 });

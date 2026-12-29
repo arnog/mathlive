@@ -5,6 +5,7 @@ import {
   getDefinition,
   getEnvironmentDefinition,
 } from '../latex-commands/definitions-utils';
+import { alignedatColumnCount } from '../latex-commands/environment-types';
 import type { ColumnFormat } from '../atoms/array';
 
 import { ErrorAtom } from '../atoms/error';
@@ -921,7 +922,9 @@ export class Parser {
       }
 
       if (!done && this.match('\\end')) {
-        closed = this.scanArgument('string') === envName;
+        closed =
+          this.scanArgument('string') === envName &&
+          (envName !== 'alignedat' || this.tokens[this.index - 1] === '<}>');
         if (!closed) {
           this.onError({
             code: 'unbalanced-environment',
@@ -983,12 +986,12 @@ export class Parser {
 
     if (envName === 'alignedat') {
       // Reject excess cells before ArrayAtom can fold them into another row.
-      const pairs = String(args[0] ?? '').trim();
+      const columns = alignedatColumnCount(args[0]);
       if (
         !closed ||
         invalidGap ||
-        !/^[1-4]$/.test(pairs) ||
-        array.some((cells) => cells.length > 2 * Number(pairs))
+        !columns ||
+        array.some((cells) => cells.length > columns)
       ) {
         if (closed) this.onError({ code: 'unexpected-token', arg: envName });
         return new ErrorAtom(

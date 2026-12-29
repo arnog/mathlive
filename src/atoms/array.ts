@@ -750,9 +750,20 @@ export class ArrayAtom extends Atom {
       // Adds a separator between rows (but not after the last row)
       if (row < this._rows.length - 1) {
         const gap = this.rowGaps[row];
-        if (gap?.dimension)
-          result.push(`\\\\[${gap.dimension} ${gap.unit ?? 'pt'}] `);
-        else result.push('\\\\ ');
+        // An explicit zero gap disambiguates a following cell starting with '['.
+        if (
+          gap?.dimension ||
+          (this.environmentName === 'alignedat' && gap?.unit)
+        ) {
+          // TeX dimensions cannot use JavaScript's exponential notation.
+          let value = String(gap.dimension);
+          if (this.environmentName === 'alignedat' && value.includes('e'))
+            value = gap.dimension.toLocaleString('en-US', {
+              useGrouping: false,
+              maximumSignificantDigits: 17,
+            });
+          result.push(`\\\\[${value} ${gap.unit ?? 'pt'}] `);
+        } else result.push('\\\\ ');
       }
     }
 
