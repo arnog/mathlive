@@ -9,6 +9,7 @@ import { parseLatex } from '../core/parser';
 import { fromJson } from '../core/atom';
 import { Atom } from '../core/atom-class';
 import { ArrayAtom } from '../atoms/array';
+import { insertHlineAtCaret } from '../editor-model/array';
 import { GroupAtom } from '../atoms/group';
 import { LeftRightAtom } from '../atoms/leftright';
 
@@ -168,6 +169,13 @@ export class MathModeEditor extends ModeEditor {
   }
 
   insert(model: _Model, input: string, options: InsertOptions): boolean {
+    if (
+      typeof input === 'string' &&
+      input.trim() === '\\hline' &&
+      options.insertionMode !== 'replaceAll' &&
+      insertHlineAtCaret(model, options)
+    )
+      return true;
     const data =
       typeof input === 'string'
         ? input
@@ -458,7 +466,10 @@ function joinAdjacentScripts(
       )
         start--;
     }
-    return [...atoms.slice(0, start), new GroupAtom(atoms.slice(start), 'math')];
+    return [
+      ...atoms.slice(0, start),
+      new GroupAtom(atoms.slice(start), 'math'),
+    ];
   }
 
   if (script.type !== 'subsup' || atoms.length < 2) return atoms;

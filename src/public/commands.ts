@@ -22,12 +22,7 @@ import type { Mathfield, Model } from './mathfield';
  * @category Speech
  */
 export type SpeechScope =
-  | 'all'
-  | 'selection'
-  | 'left'
-  | 'right'
-  | 'group'
-  | 'parent';
+  'all' | 'selection' | 'left' | 'right' | 'group' | 'parent';
 
 // @revisit: maybe a command attribute instead?
 /**
@@ -177,6 +172,10 @@ export interface Commands {
    * @category Array
    */
   addRowAfter: (model: Model) => boolean;
+  /** Toggle the rule above the current row. @category Array */
+  toggleHlineAbove: (model: Model) => boolean;
+  /** Toggle the rule below the current row. @category Array */
+  toggleHlineBelow: (model: Model) => boolean;
   /**
    * @category Array
    */

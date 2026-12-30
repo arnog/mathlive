@@ -57,18 +57,28 @@ defineFunction('displaylines', '', {
     parser.skipWhitespace();
     if (!parser.match('<{>')) return [];
 
-    const lines: Atom[][][] = [];
+    const lines: Atom[][][] & { hlines?: number[] } = [];
     let line: Atom[] = [];
 
     // Collect any elements left of the command
     if (parser.mathlist.length > 0) lines.push([parser.mathlist]);
 
     parser.beginContext({ tabular: true, root: true });
+    const hlines: number[] = [];
+    const scanHlines = () => {
+      parser.skipWhitespace();
+      while (parser.match('\\hline')) {
+        hlines[lines.length] = (hlines[lines.length] ?? 0) + 1;
+        parser.skipWhitespace();
+      }
+    };
+    scanHlines();
     do {
       if (parser.end() || parser.match('<}>')) break;
       if (parser.matchColumnSeparator() || parser.matchRowSeparator()) {
         lines.push([line]);
         line = [];
+        scanHlines();
       } else {
         line.push(
           ...parser.scan((token) =>
@@ -79,15 +89,20 @@ defineFunction('displaylines', '', {
     } while (true);
     parser.endContext();
     lines.push([line]);
+    const lastLine = lines.length - 1;
+    if (lastLine > 0 && hlines[lastLine] && lines[lastLine][0].length === 0)
+      lines.pop();
 
     // Append any elements right of the command
     const rhs = parser.scan();
     if (rhs.length > 0) lines.push([rhs]);
 
+    lines.hlines = hlines;
     return lines as Argument[];
   },
   createAtom: (options) =>
     new ArrayAtom('lines', options.args as (readonly Atom[])[][], [], {
+      hlines: (options.args as Argument[] & { hlines?: number[] }).hlines,
       // arraystretch: 1.2,
       leftDelim: '.',
       rightDelim: '.',

@@ -481,6 +481,8 @@ registerCommand(
     removeRow,
     removeColumn,
     setEnvironment,
+    toggleHlineAbove: (model) => toggleHline(model, 'above'),
+    toggleHlineBelow: (model) => toggleHline(model, 'below'),
   },
   {
     target: 'model',
@@ -489,6 +491,52 @@ registerCommand(
     changeSelection: true,
   }
 );
+
+function tableRowAtCaret(model: _Model): [ArrayAtom, number] | null {
+  let atom: Atom | undefined = model.at(model.position);
+  while (
+    atom &&
+    !(atom.parent instanceof ArrayAtom && isCellBranch(atom.parentBranch))
+  )
+    atom = atom.parent;
+  return atom
+    ? [atom.parent as ArrayAtom, (atom.parentBranch as [number, number])[0]]
+    : null;
+}
+
+export function insertHlineAtCaret(
+  model: _Model,
+  options: { silenceNotifications?: boolean }
+): boolean {
+  const found = tableRowAtCaret(model);
+  if (!found) return false;
+  const [array, row] = found;
+  if (array.hlines[row]) return true;
+  if (
+    !options.silenceNotifications &&
+    !model.contentWillChange({ data: '\\hline', inputType: 'insertText' })
+  )
+    return true;
+  array.toggleHline(row);
+  if (!options.silenceNotifications)
+    model.contentDidChange({ data: '\\hline', inputType: 'insertText' });
+  return true;
+}
+
+function toggleHline(model: _Model, side: 'above' | 'below'): boolean {
+  const found = tableRowAtCaret(model);
+  if (!found) {
+    model.announce('plonk');
+    return false;
+  }
+  if (!model.contentWillChange({ inputType: 'insertText' })) return false;
+  const [array, row] = found;
+  array.toggleHline(side === 'above' ? row : row + 1);
+  // These selectors do not receive the automatic add/delete undo snapshot.
+  model.mathfield.snapshot();
+  model.contentDidChange({ inputType: 'insertText' });
+  return true;
+}
 
 function placeholderCell() {
   return [new PlaceholderAtom()];
