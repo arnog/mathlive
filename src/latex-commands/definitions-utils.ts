@@ -385,25 +385,13 @@ const DEFAULT_MACROS: MacroDictionary = {
 
   // Present in newtxmath, pxfonts and txfonts
   'notni': '\\mathrel{\\char`\u220C}',
-  'limsup': '\\operatorname*{lim\\,sup}',
-  'liminf': '\\operatorname*{lim\\,inf}',
 
   //////////////////////////////////////////////////////////////////////
   // From amsopn.sty
-  'injlim': '\\operatorname*{inj\\,lim}',
-  'projlim': '\\operatorname*{proj\\,lim}',
   'varlimsup': '\\operatorname*{\\overline{lim}}',
   'varliminf': '\\operatorname*{\\underline{lim}}',
   'varinjlim': '\\operatorname*{\\underrightarrow{lim}}',
   'varprojlim': '\\operatorname*{\\underleftarrow{lim}}',
-
-  //////////////////////////////////////////////////////////////////////
-  // statmath.sty
-  // https://ctan.math.illinois.edu/macros/latex/contrib/statmath/statmath.pdf
-
-  'argmin': '\\operatorname*{arg\\,min}',
-  'argmax': '\\operatorname*{arg\\,max}',
-  'plim': '\\mathop{\\operatorname{plim}}\\limits',
 
   // mhchem
 

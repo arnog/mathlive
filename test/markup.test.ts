@@ -1,6 +1,7 @@
 import {
   convertLatexToMathMl,
   convertLatexToMarkup,
+  convertLatexToMathMl,
   validateLatex,
 } from '../src/formats/conversion';
 import { SubsupAtom } from '../src/atoms/subsup';
@@ -244,6 +245,28 @@ describe('SPACING AND KERN', () => {
     };
 
     expect(spacingBeforeEquals('\\hat{x}=')).toBe(spacingBeforeEquals('x='));
+  });
+});
+
+describe('OPERATORS WITH LIMITS (issue #2924)', () => {
+  test.each([
+    ['\\argmax', 'arg max'],
+    ['\\argmin', 'arg min'],
+    ['\\limsup', 'lim sup'],
+    ['\\liminf', 'lim inf'],
+    ['\\injlim', 'inj lim'],
+    ['\\projlim', 'proj lim'],
+    ['\\plim', 'plim'],
+  ])('%s displays its subscript below the operator', (command, name) => {
+    const latex = `${command}_{t}Z`;
+    expect(validateLatex(latex)).toEqual([]);
+
+    // The subscript is not in a box next to the operator
+    expect(convertLatexToMarkup(latex)).not.toContain('ML__msubsup');
+    expect(convertLatexToMarkup(latex)).toContain(name);
+    expect(convertLatexToMathMl(latex)).toBe(
+      `<mrow><munder><mo>${name}</mo><mi>t</mi></munder><mi>Z</mi></mrow>`
+    );
   });
 });
 
