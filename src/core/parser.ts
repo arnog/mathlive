@@ -5,7 +5,7 @@ import {
   getDefinition,
   getEnvironmentDefinition,
 } from '../latex-commands/definitions-utils';
-import type { ColumnFormat } from '../atoms/array';
+import { ArrayAtom, type ColumnFormat } from '../atoms/array';
 
 import { ErrorAtom } from '../atoms/error';
 import { GroupAtom } from '../atoms/group';
@@ -909,6 +909,15 @@ export class Parser {
 
     const array: Atom[][][] = [];
     const rowGaps: Dimension[] = [];
+    const hlines: number[] = [];
+    const scanHlines = () => {
+      this.skipWhitespace();
+      while (def.tabular && this.match('\\hline')) {
+        hlines[array.length] = (hlines[array.length] ?? 0) + 1;
+        this.skipWhitespace();
+      }
+    };
+    scanHlines();
     let row: Atom[][] = [];
     let done = false;
     do {
@@ -946,6 +955,7 @@ export class Parser {
           rowGaps.push(gap ?? { dimension: 0 });
           array.push(row);
           row = [];
+          scanHlines();
         } else {
           this.mathlist.push(
             ...this.scan((token) =>
@@ -965,6 +975,15 @@ export class Parser {
 
     row.push(this.mathlist);
     if (row.length > 0) array.push(row);
+    // A trailing rule follows the last row without adding an empty row.
+    const lastRow = array.length - 1;
+    if (
+      lastRow > 0 &&
+      hlines[lastRow] &&
+      array[lastRow].length === 1 &&
+      array[lastRow][0].length === 0
+    )
+      array.pop();
 
     this.endContext();
 
@@ -972,13 +991,16 @@ export class Parser {
     // environment
     if (def.rootOnly) this.index = this.tokens.length;
 
-    return def.createAtom(
+    const arrayAtom = def.createAtom(
       envName,
       array,
       rowGaps,
       args,
       this.context.maxMatrixCols
     );
+    if (arrayAtom instanceof ArrayAtom && hlines.length > 0)
+      arrayAtom.setHlines(hlines, array);
+    return arrayAtom;
   }
 
   /**

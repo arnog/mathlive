@@ -44,6 +44,7 @@ export type ColSeparationType =
 
 export type ArrayAtomConstructorOptions = {
   isRoot?: boolean;
+  hlines?: readonly number[];
 
   mathstyleName?: MathstyleName;
 
@@ -254,6 +255,8 @@ export class ArrayAtom extends Atom {
   private _rows: (undefined | readonly Atom[])[][];
 
   rowGaps: readonly Dimension[];
+  // Number of rules at each row boundary; 0 is above the first row.
+  hlines: number[];
   arraystretch?: number;
   arraycolsep?: number;
   colSeparationType?: ColSeparationType;
@@ -319,6 +322,8 @@ export class ArrayAtom extends Atom {
     });
 
     this.rowGaps = rowGaps;
+    this.hlines = [];
+    if (options.hlines) this.setHlines(options.hlines, array);
 
     if (options.arraycolsep !== undefined)
       this.arraycolsep = options.arraycolsep;
@@ -360,6 +365,7 @@ export class ArrayAtom extends Atom {
 
     if (this.arraystretch !== undefined)
       result.arraystretch = this.arraystretch;
+    if (this.hlines.some(Boolean)) result.hlines = [...this.hlines];
     if (this.arraycolsep !== undefined) result.arraycolsep = this.arraycolsep;
     if (this.leftDelim) result.leftDelim = this.leftDelim;
     if (this.rightDelim) result.rightDelim = this.rightDelim;
@@ -645,9 +651,31 @@ export class ArrayAtom extends Atom {
       cols.push(makeColGap(arraycolsep));
     }
 
+    for (let boundary = 0; boundary <= nr; boundary++) {
+      const count = this.hlines[boundary] ?? 0;
+      if (!count) continue;
+      const top =
+        boundary === 0
+          ? body[0].pos - body[0].height
+          : body[boundary - 1].pos + body[boundary - 1].depth;
+      for (let k = 0; k < count; k++) {
+        const rule = new Box(null, { classes: 'ML__hline' });
+        // Absolute positioning also works in the flex layout of \displaylines.
+        rule.setStyle('position', 'absolute');
+        rule.setStyle('left', '0');
+        rule.setStyle('width', '100%');
+        rule.setStyle('top', top + k * (doubleRuleSep + arrayRuleWidth), 'em');
+        rule.setStyle('border-top', `${arrayRuleWidth}em solid currentColor`);
+        cols.push(rule);
+      }
+    }
     const inner = new Box(cols, {
       classes: ['ML__mtable', ...this.classes].join(' '),
     });
+    if (this.hlines.some(Boolean)) {
+      inner.setStyle('position', 'relative');
+      if (!this.isMultiline) inner.setStyle('display', 'inline-block');
+    }
 
     // For inline array environments, adjust the box height/depth to align
     // properly with surrounding text (see issue #2512)
@@ -712,9 +740,10 @@ export class ArrayAtom extends Atom {
   _serialize(options: ToLatexOptions): string {
     const result: string[] = [];
 
-    // Only wrap in \displaylines{} if there are multiple rows
-    if (this.environmentName === 'lines' && this._rows.length > 1)
-      result.push(`\\displaylines{`);
+    const wrapLines =
+      this.environmentName === 'lines' &&
+      (this._rows.length > 1 || this.hlines.some(Boolean));
+    if (wrapLines) result.push(`\\displaylines{`);
     else if (this.environmentName === 'substack') result.push(`\\substack{`);
     else if (this.environmentName !== 'lines')
       result.push(`\\begin{${this.environmentName}}`);
@@ -738,6 +767,11 @@ export class ArrayAtom extends Atom {
       result.push('}');
     }
 
+    const pushHlines = (boundary: number) => {
+      for (let k = 0; k < (this.hlines[boundary] ?? 0); k++)
+        result.push('\\hline');
+    };
+    pushHlines(0);
     for (let row = 0; row < this._rows.length; row++) {
       for (let col = 0; col < this._rows[row].length; col++) {
         if (col > 0) result.push(' & ');
@@ -750,12 +784,14 @@ export class ArrayAtom extends Atom {
         if (gap?.dimension)
           result.push(`\\\\[${gap.dimension} ${gap.unit ?? 'pt'}] `);
         else result.push('\\\\ ');
+        pushHlines(row + 1);
+      } else if (this.hlines[row + 1]) {
+        result.push('\\\\ ');
+        pushHlines(row + 1);
       }
     }
 
-    // Only close \displaylines{} if there are multiple rows
-    if (this.environmentName === 'lines' && this._rows.length > 1)
-      result.push(`}`);
+    if (wrapLines) result.push(`}`);
     else if (this.environmentName === 'substack') result.push(`}`);
     else if (this.environmentName !== 'lines')
       result.push(`\\end{${this.environmentName}}`);
@@ -797,8 +833,37 @@ export class ArrayAtom extends Atom {
     this.isDirty = true;
   }
 
+  setHlines(hlines: readonly number[], rows: (readonly Atom[])[][]): void {
+    this.hlines = Array.from({ length: this.rowCount + 1 }, () => 0);
+    const maxColumns = Math.max(
+      this.minColumns,
+      this.colFormat.filter((col) => 'align' in col).length
+    );
+    let boundary = 0;
+    for (let row = 0; row <= rows.length && boundary <= this.rowCount; row++) {
+      this.hlines[boundary] = hlines[row] ?? 0;
+      if (row < rows.length)
+        boundary += Math.ceil(rows[row].length / maxColumns);
+    }
+  }
+
+  normalizeHlines(): void {
+    this.hlines = Array.from(
+      { length: this.rowCount + 1 },
+      (_, b) => this.hlines[b] ?? 0
+    );
+  }
+
+  toggleHline(boundary: number): void {
+    this.normalizeHlines();
+    this.hlines[boundary] = this.hlines[boundary] ? 0 : 1;
+    this.isDirty = true;
+  }
+
   addRowBefore(row: number): void {
     console.assert(this.type === 'array' && Array.isArray(this._rows));
+    this.normalizeHlines();
+    this.hlines.splice(row, 0, 0);
 
     this._rows.splice(
       row,
@@ -813,6 +878,8 @@ export class ArrayAtom extends Atom {
 
   addRowAfter(row: number): void {
     console.assert(this.type === 'array' && Array.isArray(this._rows));
+    this.normalizeHlines();
+    this.hlines.splice(row + 2, 0, 0);
 
     this._rows.splice(
       row + 1,
@@ -831,6 +898,12 @@ export class ArrayAtom extends Atom {
       this.type === 'array' && Array.isArray(this._rows) && this.rowCount > row
     );
 
+    this.normalizeHlines();
+    this.hlines.splice(
+      row,
+      2,
+      Math.max(this.hlines[row], this.hlines[row + 1])
+    );
     const deleted = this._rows.splice(row, 1);
     for (const column of deleted) {
       for (const cell of column) {
