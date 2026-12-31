@@ -1860,13 +1860,22 @@ If you are using Vue, this may be because you are using the runtime-only build o
       // `Node.contains()` does not cross the shadow boundary, so check both
       // the host and its shadow root.
       const activeElement = deepActiveElement() as unknown as Node | null;
-      const isInsideThisMathfield =
-        this.element?.contains(activeElement) ||
-        this.element?.shadowRoot?.contains(activeElement);
+      const isInside = (element: Node | null) =>
+        this.element?.contains(element) ||
+        this.element?.shadowRoot?.contains(element);
+      // If nothing has the focus now, and the element that had it was outside
+      // this mathfield, that element was disabled, hidden or removed (for
+      // example a button updated by its own click handler). The focus did not
+      // move to another element, so this mathfield should still get it.
+      const focusWasDropped =
+        (!activeElement || activeElement === document.body) &&
+        !isInside(activeElementOnFocus);
       if (
         this.explicitlyBlurred ||
         _Mathfield._globallyFocusedMathfield !== this ||
-        (activeElement !== activeElementOnFocus && !isInsideThisMathfield)
+        (activeElement !== activeElementOnFocus &&
+          !isInside(activeElement) &&
+          !focusWasDropped)
       ) {
         this.focusBlurInProgress = false;
         this.programmaticFocusInProgress = false;
