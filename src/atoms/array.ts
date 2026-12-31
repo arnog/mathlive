@@ -803,9 +803,7 @@ export class ArrayAtom extends Atom {
     this._rows.splice(
       row,
       0,
-      Array.from({ length: this.colCount }, () =>
-        makeEmptyCell(this, !this.isMultiline)
-      )
+      Array.from({ length: this.colCount }, () => makeEmptyCell(this))
     );
     adjustBranches(this);
     this.isDirty = true;
@@ -817,9 +815,7 @@ export class ArrayAtom extends Atom {
     this._rows.splice(
       row + 1,
       0,
-      Array.from({ length: this.colCount }, () =>
-        makeEmptyCell(this, !this.isMultiline)
-      )
+      Array.from({ length: this.colCount }, () => makeEmptyCell(this))
     );
 
     adjustBranches(this);
@@ -903,14 +899,11 @@ export class ArrayAtom extends Atom {
 /**
  * Create an empty cell
  */
-function makeEmptyCell(
-  parent: ArrayAtom,
-  withPlaceholder = false
-): readonly Atom[] {
+function makeEmptyCell(parent: ArrayAtom): readonly Atom[] {
   const first = new Atom({ type: 'first', mode: parent.mode });
   first.parent = parent;
   const result = [first];
-  if (withPlaceholder) {
+  if (!parent.isMultiline) {
     const placeholder = new PlaceholderAtom();
     placeholder.parent = parent;
     result.push(placeholder);
