@@ -1239,6 +1239,48 @@ test('backspace in the last limit of an operator, then on the operator (#2933)',
   }
 });
 
+test('backspace in the subscript or superscript of a logarithm (#2477)', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+  const mf = page.locator('#mf-1');
+
+  for (const [latex, position, expected] of [
+    [
+      String.raw`x+\log_{23}`,
+      5,
+      [String.raw`x+\log_2`, String.raw`x+\log_{}`, String.raw`x+\log`, 'x+'],
+    ],
+    [
+      String.raw`x+\ln^{23}`,
+      5,
+      [String.raw`x+\ln^2`, String.raw`x+\ln^{}`, String.raw`x+\ln`, 'x+'],
+    ],
+    // At the start of the subscript: move out, then delete the `+`
+    [
+      String.raw`x+\log_{23}`,
+      3,
+      [String.raw`x+\log_{23}`, String.raw`x\log_{23}`],
+    ],
+  ] as [string, number, string[]][]) {
+    await mf.focus();
+    await mf.evaluate(
+      (mfe: MathfieldElement, [latex, position]) => {
+        mfe.value = latex as string;
+        mfe.position = position as number;
+      },
+      [latex, position]
+    );
+
+    for (const value of expected) {
+      await mf.press('Backspace');
+      expect(await mf.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+        value
+      );
+    }
+  }
+});
+
 for (const { name, latex, composing, expected } of [
   {
     name: 'fraction numerator',

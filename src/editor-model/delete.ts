@@ -389,20 +389,6 @@ function onDelete(
     return true;
   }
 
-  // In the sup or sub of, e.g. \ln.
-  // removing any sub or sup should remove the parent
-  if (
-    direction === 'backward' &&
-    (parent?.command === '\\ln' || parent?.command === '\\log') &&
-    atom.parentBranch !== 'body'
-  ) {
-    const pos = model.offsetOf(parent.leftSibling);
-    parent.parent!.removeChild(parent);
-    model.announce('delete', undefined, [parent]);
-    model.position = pos;
-    return true;
-  }
-
   return false;
 }
 
