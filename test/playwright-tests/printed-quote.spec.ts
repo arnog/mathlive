@@ -42,7 +42,13 @@ test('double quotes respect custom bindings and keep inserted text literal', asy
   );
   await page.keyboard.insertText('"abc"');
   expect(await field.evaluate((f: MathfieldElement) => f.mode)).toBe('text');
-  expect(await field.evaluate((f: MathfieldElement) => f.value)).toContain(
-    'textquotedbl'
-  );
+  const latex = await field.evaluate((f: MathfieldElement) => f.value);
+  expect(latex).toBe('\\text{\\textquotedbl abc\\textquotedbl}123');
+  const imported = await page
+    .locator('#mf-2')
+    .evaluate((f: MathfieldElement, value) => {
+      f.value = value;
+      return f.value;
+    }, latex);
+  expect(imported).toBe(latex);
 });
