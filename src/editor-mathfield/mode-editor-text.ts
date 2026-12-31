@@ -165,7 +165,7 @@ function convertStringToAtoms(s: string, context: ContextInterface): Atom[] {
 function escapeTextModeCharacters(s: string): string {
   const replacements: Record<string, string> = {
     '\\': '\\textbackslash ',
-    '"': '\\textquotedbl ',
+    '"': '\\textquotedbl{}',
     '#': '\\#',
     '%': '\\%',
     '&': '\\&',

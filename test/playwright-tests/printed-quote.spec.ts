@@ -43,7 +43,7 @@ test('double quotes respect custom bindings and keep inserted text literal', asy
   await page.keyboard.insertText('"abc"');
   expect(await field.evaluate((f: MathfieldElement) => f.mode)).toBe('text');
   const latex = await field.evaluate((f: MathfieldElement) => f.value);
-  expect(latex).toBe('\\text{\\textquotedbl abc\\textquotedbl}123');
+  expect(latex).toBe('\\text{\\textquotedbl{}abc\\textquotedbl{}}123');
   const imported = await page
     .locator('#mf-2')
     .evaluate((f: MathfieldElement, value) => {
@@ -51,4 +51,36 @@ test('double quotes respect custom bindings and keep inserted text literal', asy
       return f.value;
     }, latex);
   expect(imported).toBe(latex);
+});
+
+test('spaces following literal double quotes survive paste and reimport', async ({
+  page,
+}) => {
+  const field = page.locator('#mf-1');
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.type('a');
+  const value = await field.evaluate((mf: MathfieldElement) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '"abc" x " foo"');
+    mf.shadowRoot!.activeElement!.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      })
+    );
+    return mf.value;
+  });
+  expect(value).toBe(
+    '\\text{a\\textquotedbl{}abc\\textquotedbl{} x \\textquotedbl{} foo\\textquotedbl{}}'
+  );
+  const next = page.locator('#mf-2');
+  await next.evaluate((mf: MathfieldElement, latex) => {
+    mf.value = latex;
+  }, value);
+  await expect(next).toHaveJSProperty('value', value);
+  await expect(next.locator('.ML__base').first()).toContainText(
+    'a"abc" x " foo"'
+  );
 });

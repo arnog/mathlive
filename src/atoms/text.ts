@@ -30,6 +30,8 @@ export class TextAtom extends Atom {
   }
 
   _serialize(_options: ToLatexOptions): string {
+    // Terminate the control word so a following text space survives import.
+    if (this.value === '"') return '\\textquotedbl{}';
     return this.verbatimLatex ?? charToLatex('text', this.value.codePointAt(0));
   }
 }
