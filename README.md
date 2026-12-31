@@ -3,9 +3,9 @@
 </div>
 
 <h1 align="center">MathLive</h1>
-<p align="center"><em>Web components for math input, display, and accessibility.</em></p>
+<p align="center"><em>A math editor as a web component.</em></p>
 
-[![Maintenance](https://img.shields.io/maintenance/yes/2025.svg)]()
+[![Maintenance](https://img.shields.io/maintenance/yes/2027.svg)](<>)
 [![GitHub license](https://img.shields.io/badge/license-MIT-brightgreen.svg)](https://raw.githubusercontent.com/arnog/mathlive/master/LICENSE.txt)
 
 MathLive ships batteries-included UI components that bring TeX-quality math to
@@ -72,11 +72,11 @@ Both static components:
 
 ## 🚀 Quick Start
 
-MathLive requires a browser. If your framework renders pages on the server,
-load MathLive in a client-side lifecycle hook with `await import('mathlive')`.
-Use `<math-span>` or `<math-div>` to display formulas. Set `format="ascii-math"`
-for AsciiMath input. For an existing mathfield, read `mf.errors` for syntax
-errors and use `mf.getValue('math-ml')`, `mf.getValue('ascii-math')`, or
+MathLive requires a browser. If your framework renders pages on the server, load
+MathLive in a client-side lifecycle hook with `await import('mathlive')`. Use
+`<math-span>` or `<math-div>` to display formulas. Set `format="ascii-math"` for
+AsciiMath input. For an existing mathfield, read `mf.errors` for syntax errors
+and use `mf.getValue('math-ml')`, `mf.getValue('ascii-math')`, or
 `mf.getValue('spoken')` to export its contents.
 
 Install and import the component bundle:
