@@ -195,7 +195,11 @@ export function onKeystroke(
     // Need to check this before determining if there's a valid shortcut
     // since if we switch to math mode, we may want to apply the shortcut
     // e.g. "slope = rise/run"
-    if (mathfield.options.smartMode) {
+    // A bound quote explicitly chooses the mode. Resolve it before smart
+    // mode can reinterpret the preceding word and reverse the toggle.
+    if (mathfield.options.smartMode && !shortcut && !selector && evt.key === '"')
+      selector = getCommandForKeybinding(mathfield.keybindings, model.mode, evt);
+    if (mathfield.options.smartMode && !selector) {
       if (shortcut) {
         // If we found a shortcut (e.g. "alpha"),
         // switch to math mode and insert it

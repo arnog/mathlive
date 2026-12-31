@@ -84,3 +84,15 @@ test('spaces following literal double quotes survive paste and reimport', async 
     'a"abc" x " foo"'
   );
 });
+
+test('smart mode keeps a quoted single variable in text', async ({ page }) => {
+  const field = page.locator('#mf-1');
+  await field.evaluate((mf: MathfieldElement) => {
+    mf.smartMode = true;
+  });
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.type('x');
+  await page.keyboard.press('Shift+Quote');
+  await expect(field).toHaveJSProperty('mode', 'math');
+  await expect(field).toHaveJSProperty('value', '\\text{x}');
+});
