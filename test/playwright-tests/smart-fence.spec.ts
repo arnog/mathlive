@@ -444,3 +444,203 @@ test('closing a fence in a denominator is one undo step', async ({ page }) => {
   expect(after).toBe(String.raw`\left\lbrack1,\frac23\right\rbrack`);
   expect(await press(page, ['Control+z'])).toBe(before);
 });
+
+// An open fence typed over a placeholder takes the place of the placeholder.
+// What follows it, for example its superscript, stays outside of the fence.
+for (const { name, template, keys, expected } of [
+  {
+    name: 'the base of a superscript',
+    template: '#@^{#?}',
+    keys: ['(', 'x', '+', '1', 'Tab', '2'],
+    expected: String.raw`\left(x+1\right)^2`,
+  },
+  {
+    name: 'the base of a superscript, with a closing fence',
+    template: '#@^{#?}',
+    keys: ['(', 'x', '+', '1', ')', 'Tab', '2'],
+    expected: String.raw`\left(x+1\right)^2`,
+  },
+  {
+    name: 'the base of a superscript, with square brackets',
+    template: '#@^{#?}',
+    keys: ['[', 'x', '+', '1', 'Tab', '2'],
+    expected: String.raw`\left\lbrack x+1\right\rbrack^2`,
+  },
+  {
+    name: 'the base of a superscript, with nested fences',
+    template: '#@^{#?}',
+    keys: ['(', '(', 'x', 'Tab', '2'],
+    expected: String.raw`\left(\left(x\right)\right)^2`,
+  },
+  {
+    name: 'the base of a subscript',
+    template: '#@_{#?}',
+    keys: ['(', 'x', '+', '1', 'Tab', '2'],
+    expected: String.raw`\left(x+1\right)_2`,
+  },
+  {
+    name: 'the first term of a sum',
+    template: '#?+y',
+    keys: ['(', 'x'],
+    expected: String.raw`\left(x\right)+y`,
+  },
+  {
+    name: 'an absolute value',
+    template: String.raw`\left|#?\right|`,
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`\left|\left(2+3\right)\right|`,
+  },
+  {
+    name: 'an absolute value, with a closing fence',
+    template: String.raw`\left|#?\right|`,
+    keys: ['(', '2', '+', '3', ')'],
+    expected: String.raw`\left|\left(2+3\right)\right|`,
+  },
+  {
+    name: 'the base of a superscript in an absolute value',
+    template: String.raw`\left|#?^2\right|`,
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`\left|\left(2+3\right)^2\right|`,
+  },
+  {
+    name: 'an absolute value, with another one',
+    template: String.raw`\left|#?\right|`,
+    keys: ['Shift+Backslash', '2', 'Shift+Backslash'],
+    expected: String.raw`\left|\left|2\right|\right|`,
+  },
+  {
+    name: 'the argument of a function',
+    template: 'f(#?)',
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`f(\left(2+3\right))`,
+  },
+  {
+    name: 'the argument of a function, with a closing fence',
+    template: 'f(#?)',
+    keys: ['(', '2', '+', '3', ')'],
+    expected: String.raw`f(\left(2+3\right))`,
+  },
+  {
+    name: 'the first of two arguments',
+    template: 'f(#?,#?)',
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`f(\left(2+3\right),\placeholder{})`,
+  },
+]) {
+  test(`open fence typed over a placeholder: ${name}`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+
+    const field = page.locator('#mf-1');
+    await field.focus();
+    await field.evaluate((mfe: MathfieldElement, template) => {
+      mfe.insert(template, { selectionMode: 'placeholder' });
+    }, template);
+    for (const key of keys) await field.press(key);
+
+    expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+      expected
+    );
+  });
+}
+
+test('open fence typed before existing content still encloses it', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  const field = page.locator('#mf-1');
+  await field.focus();
+  await field.evaluate((mfe: MathfieldElement) => {
+    mfe.value = 'x+1';
+    mfe.position = 0;
+  });
+  await field.press('(');
+
+  expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+    String.raw`\left(x+1\right)`
+  );
+});
+
+// A stand-alone right delim that already has a left delim doesn't match a fence
+// typed inside, or before, the pair
+for (const { value, position, keys, expected } of [
+  {
+    value: 'f()',
+    position: 2,
+    keys: '(2+3',
+    expected: String.raw`f(\left(2+3\right))`,
+  },
+  {
+    value: 'f(x)',
+    position: 2,
+    keys: '(',
+    expected: String.raw`f(\left(x\right))`,
+  },
+  {
+    value: 'f(x+1)+g(y)',
+    position: 2,
+    keys: '(',
+    expected: String.raw`f(\left(x+1\right))+g(y)`,
+  },
+  {
+    value: 'f(x+1)+g(y)',
+    position: 1,
+    keys: '(',
+    expected: String.raw`f\left((x+1)+g(y)\right)`,
+  },
+  {
+    value: '[0,1)',
+    position: 1,
+    keys: '(',
+    expected: String.raw`[\left(0,1\right))`,
+  },
+  {
+    value: 'x+1)',
+    position: 0,
+    keys: '(',
+    expected: String.raw`\left(x+1\right)`,
+  },
+]) {
+  test(`open fence typed in ${value} at ${position}`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+
+    const field = page.locator('#mf-1');
+    await field.focus();
+    await field.evaluate(
+      (mfe: MathfieldElement, { value, position }) => {
+        mfe.value = value;
+        mfe.position = position;
+      },
+      { value, position }
+    );
+    for (const key of keys) await field.press(key);
+
+    expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+      expected
+    );
+  });
+}
+
+for (const { keys, expected } of [
+  { keys: '|(2+3', expected: String.raw`\left|\left(2+3\right)\right|` },
+  { keys: '|(2+3)|+1', expected: String.raw`\left|\left(2+3\right)\right|+1` },
+  { keys: '|(2+3|+1', expected: String.raw`\left|\left(2+3\right)\right|+1` },
+  {
+    keys: '|((2+3|+1',
+    expected: String.raw`\left|\left(\left(2+3\right)\right)\right|+1`,
+  },
+  { keys: '|x|+|y|', expected: String.raw`\left|x\right|+\left|y\right|` },
+]) {
+  test(`brackets in an absolute value: ${keys}`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+
+    const field = page.locator('#mf-1');
+    await field.focus();
+    for (const key of keys)
+      await field.press(key === '|' ? 'Shift+Backslash' : key);
+
+    expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+      expected
+    );
+  });
+}
