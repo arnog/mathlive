@@ -1077,13 +1077,14 @@ function insertSmartFence(
     //
     // Is there a matching right delim as a right sibling?
     //
+    // Ignore the right delims that already have a left delim: if `(` is typed
+    // before the `x` in `f(x)`, the `)` belongs to the function.
+    //
+    const { match: sibling, enclosing: enclosingDelim } = findRightDelim(
+      atom,
+      rDelim
+    );
     if (!(parent instanceof LeftRightAtom)) {
-      let sibling = atom;
-      while (sibling) {
-        if (sibling.type === 'mclose' && sibling.value === rDelim) break;
-        sibling = sibling.rightSibling;
-      }
-
       if (sibling) {
         model.mathfield.snapshot();
         // We've found a matching sibling
@@ -1233,12 +1234,15 @@ function insertSmartFence(
       // If there is content after the anchor, move it into the `leftright` atom,
       // unless the fence was typed over a placeholder: it takes the place of the
       // placeholder, and what follows (for example a superscript) applies to the
-      // fence, not to its content.
+      // fence, not to its content. Stop at the right delim of an enclosing
+      // fence, if there is one.
       if (atom.lastSibling.type !== 'first') {
-        const lastSiblingOffset = model.offsetOf(atom.lastSibling);
+        const lastOffset = model.offsetOf(
+          enclosingDelim?.leftSibling ?? atom.lastSibling
+        );
         const content = options?.placeholderReplaced
           ? []
-          : model.extractAtoms([model.position, lastSiblingOffset]);
+          : model.extractAtoms([model.position, lastOffset]);
         model.at(model.position).body = content;
         model.position -= 1;
       }
@@ -1393,6 +1397,46 @@ function insertSmartFence(
   }
 
   return false;
+}
+
+/**
+ * Look for a stand-alone right delim (that is, not part of a `leftright`)
+ * after `atom`, among its siblings.
+ *
+ * - `match` is the first `rDelim` that has no left delim.
+ * - `enclosing` is the right delim of the innermost pair of delims around the
+ * position after `atom`. There is no `match` in that case: what is after
+ * `enclosing` is outside of the pair.
+ *
+ * As in `[0, 1)`, the delims of a pair can be different.
+ */
+function findRightDelim(
+  atom: Atom,
+  rDelim: string
+): { match?: Atom; enclosing?: Atom } {
+  // Is there a left delim before the position that is not closed yet?
+  let depth = 0;
+  let left: Atom | undefined = atom;
+  while (left && depth <= 0) {
+    if (left.type === 'mclose') depth -= 1;
+    if (left.type === 'mopen') depth += 1;
+    left = left.leftSibling;
+  }
+  const isEnclosed = depth > 0;
+
+  depth = 0;
+  let right: Atom | undefined = atom.rightSibling;
+  while (right) {
+    if (right.type === 'mopen') depth += 1;
+    else if (right.type === 'mclose') {
+      if (depth > 0) depth -= 1;
+      else if (isEnclosed) return { enclosing: right };
+      else if (right.value === rDelim) return { match: right };
+    }
+    right = right.rightSibling;
+  }
+
+  return {};
 }
 
 /**

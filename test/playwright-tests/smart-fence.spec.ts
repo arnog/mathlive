@@ -484,6 +484,24 @@ for (const { name, template, keys, expected } of [
     keys: ['(', 'x'],
     expected: String.raw`\left(x\right)+y`,
   },
+  {
+    name: 'the argument of a function',
+    template: 'f(#?)',
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`f(\left(2+3\right))`,
+  },
+  {
+    name: 'the argument of a function, with a closing fence',
+    template: 'f(#?)',
+    keys: ['(', '2', '+', '3', ')'],
+    expected: String.raw`f(\left(2+3\right))`,
+  },
+  {
+    name: 'the first of two arguments',
+    template: 'f(#?,#?)',
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`f(\left(2+3\right),\placeholder{})`,
+  },
 ]) {
   test(`open fence typed over a placeholder: ${name}`, async ({ page }) => {
     await page.goto('/dist/playwright-test-page/');
@@ -518,3 +536,63 @@ test('open fence typed before existing content still encloses it', async ({
     String.raw`\left(x+1\right)`
   );
 });
+
+// A stand-alone right delim that already has a left delim doesn't match a fence
+// typed inside, or before, the pair
+for (const { value, position, keys, expected } of [
+  {
+    value: 'f()',
+    position: 2,
+    keys: '(2+3',
+    expected: String.raw`f(\left(2+3\right))`,
+  },
+  {
+    value: 'f(x)',
+    position: 2,
+    keys: '(',
+    expected: String.raw`f(\left(x\right))`,
+  },
+  {
+    value: 'f(x+1)+g(y)',
+    position: 2,
+    keys: '(',
+    expected: String.raw`f(\left(x+1\right))+g(y)`,
+  },
+  {
+    value: 'f(x+1)+g(y)',
+    position: 1,
+    keys: '(',
+    expected: String.raw`f\left((x+1)+g(y)\right)`,
+  },
+  {
+    value: '[0,1)',
+    position: 1,
+    keys: '(',
+    expected: String.raw`[\left(0,1\right))`,
+  },
+  {
+    value: 'x+1)',
+    position: 0,
+    keys: '(',
+    expected: String.raw`\left(x+1\right)`,
+  },
+]) {
+  test(`open fence typed in ${value} at ${position}`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+
+    const field = page.locator('#mf-1');
+    await field.focus();
+    await field.evaluate(
+      (mfe: MathfieldElement, { value, position }) => {
+        mfe.value = value;
+        mfe.position = position;
+      },
+      { value, position }
+    );
+    for (const key of keys) await field.press(key);
+
+    expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+      expected
+    );
+  });
+}
