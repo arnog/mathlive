@@ -164,8 +164,9 @@ export class Scrim {
       mlkPlate.style.paddingRight = this.savedMlkPaddingRight ?? '';
 
     // Restore the previously focused element
-    if (deepActiveElement() !== this.savedActiveElement)
-      this.savedActiveElement?.focus?.();
+    // A blur handler may already have handed focus to an external control.
+    const active = deepActiveElement();
+    if (!active || active === document.body) this.savedActiveElement?.focus?.();
 
     // Remove all children
     element.innerHTML = '';
