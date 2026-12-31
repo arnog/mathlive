@@ -1175,14 +1175,13 @@ function insertSmartFence(
     //
     // 2.6 Inserting an open delim, with no body
     //
-    // A `|` at the end of a branch inside an open `|` fence closes it
+    // A `|` inside a `|` fence, or at the end of a branch inside an open one,
+    // closes it
     const closesBar =
       fence === '|' &&
-      findOpenFenceAbove(atom, fence)?.leftright.leftDelim === '|';
-    if (
-      !closesBar &&
-      !(parent instanceof LeftRightAtom && parent.leftDelim === '|')
-    ) {
+      ((parent instanceof LeftRightAtom && parent.leftDelim === '|') ||
+        findOpenFenceAbove(atom, fence)?.leftright.leftDelim === '|');
+    if (options?.placeholderReplaced || !closesBar) {
       // Are we inserting a repeating decimal indicator, i.e. `1.23(456)`
       // If so, we don't want a left-right, so that the spacing is correct
       // when using a comma as a decimal separator, i.e. `1,23(456)`
@@ -1445,6 +1444,9 @@ function findRightDelim(
  * right and that `fence` can close, return that `leftright` and its child
  * that contains `atom`. Nothing if `atom` is a direct child of the
  * `leftright`.
+ *
+ * A `|` can close a `|` fence even if there are other open fences in between,
+ * as in `|(x`.
  */
 function findOpenFenceAbove(
   atom: Atom,
@@ -1460,7 +1462,7 @@ function findOpenFenceAbove(
         isValidClose(enclosing.leftDelim, fence)
       )
         return { child, leftright: enclosing };
-      return undefined;
+      if (fence !== '|' || enclosing.rightDelim !== '?') return undefined;
     }
     child = enclosing;
   }

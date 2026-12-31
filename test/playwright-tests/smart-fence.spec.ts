@@ -485,6 +485,30 @@ for (const { name, template, keys, expected } of [
     expected: String.raw`\left(x\right)+y`,
   },
   {
+    name: 'an absolute value',
+    template: String.raw`\left|#?\right|`,
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`\left|\left(2+3\right)\right|`,
+  },
+  {
+    name: 'an absolute value, with a closing fence',
+    template: String.raw`\left|#?\right|`,
+    keys: ['(', '2', '+', '3', ')'],
+    expected: String.raw`\left|\left(2+3\right)\right|`,
+  },
+  {
+    name: 'the base of a superscript in an absolute value',
+    template: String.raw`\left|#?^2\right|`,
+    keys: ['(', '2', '+', '3'],
+    expected: String.raw`\left|\left(2+3\right)^2\right|`,
+  },
+  {
+    name: 'an absolute value, with another one',
+    template: String.raw`\left|#?\right|`,
+    keys: ['Shift+Backslash', '2', 'Shift+Backslash'],
+    expected: String.raw`\left|\left|2\right|\right|`,
+  },
+  {
     name: 'the argument of a function',
     template: 'f(#?)',
     keys: ['(', '2', '+', '3'],
@@ -590,6 +614,30 @@ for (const { value, position, keys, expected } of [
       { value, position }
     );
     for (const key of keys) await field.press(key);
+
+    expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+      expected
+    );
+  });
+}
+
+for (const { keys, expected } of [
+  { keys: '|(2+3', expected: String.raw`\left|\left(2+3\right)\right|` },
+  { keys: '|(2+3)|+1', expected: String.raw`\left|\left(2+3\right)\right|+1` },
+  { keys: '|(2+3|+1', expected: String.raw`\left|\left(2+3\right)\right|+1` },
+  {
+    keys: '|((2+3|+1',
+    expected: String.raw`\left|\left(\left(2+3\right)\right)\right|+1`,
+  },
+  { keys: '|x|+|y|', expected: String.raw`\left|x\right|+\left|y\right|` },
+]) {
+  test(`brackets in an absolute value: ${keys}`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+
+    const field = page.locator('#mf-1');
+    await field.focus();
+    for (const key of keys)
+      await field.press(key === '|' ? 'Shift+Backslash' : key);
 
     expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
       expected
