@@ -1,5 +1,15 @@
 import type { Keybinding } from '../public/options';
 
+// Resolve the printed double quote using the active keyboard layout.
+const quoteLayouts = [
+  'apple.en-intl',
+  'windows.en-intl',
+  'linux.en',
+  'apple.french',
+  'windows.french',
+  'linux.french',
+];
+
 export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: 'left', command: 'moveToPreviousChar' },
   { key: 'right', command: 'moveToNextChar' },
@@ -266,15 +276,15 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   // only work with specific keyboard layouts
   //
   {
-    key: 'shift+[Quote]',
-    ifLayout: ['apple.en-intl', 'windows.en-intl', 'linux.en'],
+    key: '"',
+    ifLayout: quoteLayouts,
     ifMode: 'math',
     command: ['switchMode', 'text', '', ''],
     // command: ['switchMode', 'text', '', '«'],
   },
   {
-    key: 'shift+[Quote]',
-    ifLayout: ['apple.en-intl', 'windows.en-intl', 'linux.en'],
+    key: '"',
+    ifLayout: quoteLayouts,
     ifMode: 'text',
     command: ['switchMode', 'math', '', ''],
     // command: ['switchMode', 'math', '»', ''],

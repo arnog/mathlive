@@ -70,7 +70,7 @@ function emitSizeTextRun(run: Atom[], options: ToLatexOptions): string[] {
         '\\Huge',
       ][x[0].style.fontSize ?? ''] ?? '';
 
-    return command ? `${command} ${joinLatex(s)}` : joinLatex(s);
+    return command ? `{${command} ${joinLatex(s)}}` : joinLatex(s);
   });
 }
 
@@ -87,7 +87,7 @@ function emitFontFamilyTextRun(
           x.style.fontFamily ||
           x.style.fontShape ||
           x.style.fontSeries ||
-          x.style.fontSize
+          (x.style.fontSize && x.value !== '"')
       );
     const s = emitSizeTextRun(x, options);
     const { fontFamily } = x[0].style;

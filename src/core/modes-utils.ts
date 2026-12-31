@@ -265,6 +265,8 @@ function emitFontSizeRun(
       if (
         fontsize &&
         fontsize !== 'auto' &&
+        // Text mode scopes its own size declarations within each run.
+        !sizeRun.every((x) => x.mode === 'text') &&
         (!parent || contextFontsize !== fontsize)
       ) {
         result.push(

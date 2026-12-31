@@ -165,6 +165,8 @@ function convertStringToAtoms(s: string, context: ContextInterface): Atom[] {
 function escapeTextModeCharacters(s: string): string {
   const replacements: Record<string, string> = {
     '\\': '\\textbackslash ',
+    '"': '\\textquotedbl ',
+    '" ': '\\textquotedbl\\ ',
     '#': '\\#',
     '%': '\\%',
     '&': '\\&',
@@ -178,7 +180,7 @@ function escapeTextModeCharacters(s: string): string {
     '£': '\\textsterling ',
   };
   return s.replace(
-    /\\|lbrace|rbrace|[#%&_{}^~£]/g,
+    /\\|lbrace|rbrace|" |[#%&_{}^~£"]/g,
     (match) => replacements[match]
   );
 }

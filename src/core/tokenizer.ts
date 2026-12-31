@@ -309,6 +309,14 @@ export function joinLatex(segments: readonly string[]): string {
       // name... insert a separator (if one was needed for the previous segment)
       if (sep && /^[a-zA-Z\*]/.test(segment)) result.push(sep);
 
+      // A text style boundary may separate a literal quote from its space.
+      // Keep TeX from consuming that space as a control-word delimiter.
+      if (
+        sep &&
+        segment.startsWith(' ') &&
+        result[result.length - 1]?.endsWith('\\textquotedbl')
+      )
+        result.push('\\');
       result.push(segment);
 
       // If the segment is a command with an unbraced argument using a hex
