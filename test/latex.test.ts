@@ -387,3 +387,12 @@ describe('TILDE (issue #3150)', () => {
     expect(values('\\~{}', 'text')).toEqual(['~']);
   });
 });
+
+test('a quote and a separately inserted space survive text style boundaries', () => {
+  const quote = parseLatex('\\textquotedbl', { parseMode: 'text' });
+  const word = parseLatex(' word', { parseMode: 'text' });
+  quote[0].applyStyle({ fontSize: 8 });
+  const latex = Atom.serialize([...quote, ...word], { defaultMode: 'text' });
+  const imported = parseLatex(latex, { parseMode: 'text' });
+  expect(imported.map((x) => x.value).join('')).toBe('" word');
+});

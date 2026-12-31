@@ -10,11 +10,7 @@ import type { TokenDefinition } from '../latex-commands/types';
 import type { ToLatexOptions, FontName } from './types';
 
 function emitStringTextRun(run: Atom[], options: ToLatexOptions): string[] {
-  // TeX consumes whitespace following a control word. Preserve the space
-  // even when a quote and the following character were inserted separately.
-  return run.map((x, i) =>
-    x.value === ' ' && run[i - 1]?.value === '"' ? '\\ ' : x._serialize(options)
-  );
+  return run.map((x) => x._serialize(options));
 }
 
 function emitFontShapeTextRun(
@@ -91,7 +87,7 @@ function emitFontFamilyTextRun(
           x.style.fontFamily ||
           x.style.fontShape ||
           x.style.fontSeries ||
-          x.style.fontSize
+          (x.style.fontSize && x.value !== '"')
       );
     const s = emitSizeTextRun(x, options);
     const { fontFamily } = x[0].style;

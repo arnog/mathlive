@@ -96,3 +96,23 @@ test('smart mode keeps a quoted single variable in text', async ({ page }) => {
   await expect(field).toHaveJSProperty('mode', 'math');
   await expect(field).toHaveJSProperty('value', '\\text{x}');
 });
+
+test('a literal quote keeps its following space across a font size change', async ({
+  page,
+}) => {
+  const field = page.locator('#mf-1');
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.type('a');
+  await page.keyboard.insertText('"');
+  await page.keyboard.insertText(' word');
+  const latex = await field.evaluate((mf: MathfieldElement) => {
+    mf.selection = { ranges: [[1, 2]] };
+    mf.applyStyle({ fontSize: 8 });
+    return mf.value;
+  });
+  const next = page.locator('#mf-2');
+  await next.evaluate((mf: MathfieldElement, latex) => {
+    mf.value = latex;
+  }, latex);
+  await expect(next.locator('.ML__base').first()).toContainText('a" word');
+});
