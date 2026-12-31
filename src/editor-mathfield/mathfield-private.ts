@@ -438,7 +438,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
     virtualKeyboardToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.currentTarget !== virtualKeyboardToggle) return;
+        if (ev.button !== 0 || ev.currentTarget !== virtualKeyboardToggle)
+          return;
         if (window.mathVirtualKeyboard.visible)
           window.mathVirtualKeyboard.hide();
         else {
@@ -454,15 +455,15 @@ If you are using Vue, this may be because you are using the runtime-only build o
       { signal }
     );
 
-    // Listen for contextmenu events on the field
-    this.field.addEventListener('contextmenu', this, { signal });
+    // The content and both controls share the field's context menu.
+    this.container.addEventListener('contextmenu', this, { signal });
 
     const menuToggle =
       this.element!.querySelector<HTMLElement>('[part=menu-toggle]')!;
     menuToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.currentTarget !== menuToggle) return;
+        if (ev.button !== 0 || ev.currentTarget !== menuToggle) return;
         const menu = this.menu;
         if (menu.state !== 'closed') return;
         this.element!.classList.add('tracking');
@@ -955,15 +956,10 @@ If you are using Vue, this may be because you are using the runtime-only build o
         break;
 
       case 'resize':
-        if (this.geometryChangeTimer)
-          cancelAnimationFrame(this.geometryChangeTimer);
-
-        this.geometryChangeTimer = requestAnimationFrame(
-          () => isValidMathfield(this) && this.onGeometryChange()
-        );
-        break;
-
       case 'scroll':
+        // Dismiss only the menu that was open at the time of this event.
+        // A queued frame may run after the user has opened another menu.
+        this._menu?.hide();
         if (this.geometryChangeTimer)
           cancelAnimationFrame(this.geometryChangeTimer);
 
@@ -1535,7 +1531,9 @@ If you are using Vue, this may be because you are using the runtime-only build o
     menu.show({
       target: this.element!.querySelector<HTMLElement>('[part=container]')!,
       location,
-      onDismiss: () => this.element?.focus(),
+      onDismiss: () => {
+        if (document.activeElement === document.body) this.element?.focus();
+      },
     });
     return true;
   }
@@ -1874,6 +1872,15 @@ If you are using Vue, this may be because you are using the runtime-only build o
         return;
       }
 
+      // The menu may have taken focus inside this shadow root while the
+      // keyboard handoff was pending. Its own dismissal restores the sink.
+      if (this._menu && this._menu.state !== 'closed') {
+        this.focusBlurInProgress = false;
+        this.programmaticFocusInProgress = false;
+        this.connectToVirtualKeyboard();
+        return;
+      }
+
       // Only suppress events when responding to a DOM focus event to avoid
       // double-dispatching (fixes #2665). When focus() is called
       // programmatically, we want the events to fire normally (fixes #2816).
@@ -2105,7 +2112,6 @@ If you are using Vue, this may be because you are using the runtime-only build o
   }
 
   private onGeometryChange(): void {
-    this._menu?.hide();
     updateSuggestionPopoverPosition(this);
     updateEnvironmentPopover(this);
   }

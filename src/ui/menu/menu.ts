@@ -362,7 +362,8 @@ export class Menu extends _MenuListState implements RootMenuState {
         this.activeMenuItem = null;
 
         // Prevent spurious blur event by resetting the focus
-        Scrim.element!.parentElement!.focus();
+        if (Scrim.element.matches(':focus-within'))
+          Scrim.element.parentElement?.focus();
 
         super.hide();
         this.state = 'closed';
