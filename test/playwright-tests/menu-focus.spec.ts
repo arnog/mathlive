@@ -33,8 +33,12 @@ test('matrix menu keeps the active item when releasing Alt', async ({
   const menu = field.getByRole('menu').first();
   await expect(menu).toBeVisible();
   await page.keyboard.press('ArrowDown');
+  const item = menu.locator('li.active');
+  await expect(item).toHaveText(/Add Row Before/i);
   await page.keyboard.up('Alt');
   await field.evaluate(waitForArrayRender);
+  await expect(item).toBeFocused();
+  await expect(item).toHaveText(/Add Row Before/i);
   await page.keyboard.press('ArrowDown');
   await expect(menu.locator('li.active')).toHaveText(/Add Row After/i, {
     timeout: 1500,
@@ -48,7 +52,7 @@ test('opening a menu during initial focus keeps keyboard navigation in the menu'
 }) => {
   const field = page.locator('#mf-2');
   await field.evaluate((f: MathfieldElement) => {
-    f.shadowRoot!.querySelector<HTMLElement>('[role=textbox]')!.focus();
+    f.focus();
     f.executeCommand('toggleContextMenu');
   });
   const menu = field.getByRole('menu').first();

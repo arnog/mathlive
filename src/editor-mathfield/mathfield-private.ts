@@ -438,8 +438,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     virtualKeyboardToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.button !== 0 || ev.currentTarget !== virtualKeyboardToggle)
-          return;
+        if (ev.button !== 0) return;
         if (window.mathVirtualKeyboard.visible)
           window.mathVirtualKeyboard.hide();
         else {
@@ -463,7 +462,7 @@ If you are using Vue, this may be because you are using the runtime-only build o
     menuToggle?.addEventListener(
       'pointerdown',
       (ev) => {
-        if (ev.button !== 0 || ev.currentTarget !== menuToggle) return;
+        if (ev.button !== 0) return;
         const menu = this.menu;
         if (menu.state !== 'closed') return;
         this.element!.classList.add('tracking');
@@ -1532,7 +1531,8 @@ If you are using Vue, this may be because you are using the runtime-only build o
       target: this.element!.querySelector<HTMLElement>('[part=container]')!,
       location,
       onDismiss: () => {
-        if (document.activeElement === document.body) this.element?.focus();
+        if (isValidMathfield(this) && document.activeElement === document.body)
+          this.keyboardDelegate.focus();
       },
     });
     return true;
