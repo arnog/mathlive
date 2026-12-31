@@ -43,7 +43,7 @@ test('double quotes respect custom bindings and keep inserted text literal', asy
   await page.keyboard.insertText('"abc"');
   expect(await field.evaluate((f: MathfieldElement) => f.mode)).toBe('text');
   const latex = await field.evaluate((f: MathfieldElement) => f.value);
-  expect(latex).toBe('\\text{\\textquotedbl{}abc\\textquotedbl{}}123');
+  expect(latex).toBe('\\text{\\textquotedbl abc\\textquotedbl}123');
   const imported = await page
     .locator('#mf-2')
     .evaluate((f: MathfieldElement, value) => {
@@ -73,7 +73,7 @@ test('spaces following literal double quotes survive paste and reimport', async 
     return mf.value;
   });
   expect(value).toBe(
-    '\\text{a\\textquotedbl{}abc\\textquotedbl{} x \\textquotedbl{} foo\\textquotedbl{}}'
+    '\\text{a\\textquotedbl abc\\textquotedbl\\ x \\textquotedbl\\ foo\\textquotedbl}'
   );
   const next = page.locator('#mf-2');
   await next.evaluate((mf: MathfieldElement, latex) => {

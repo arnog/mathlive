@@ -427,6 +427,7 @@ const DEFAULT_MACROS: MacroDictionary = {
 
 const TEXT_SYMBOLS: Record<string, number> = {
   ' ': 0x0020,
+  '\\ ': 0x0020,
   // want that in Text mode.
   '\\!': 0x0021,
   '\\#': 0x0023,
