@@ -458,6 +458,7 @@ const TEXT_SYMBOLS: Record<string, number> = {
   '\\textasciicircum': 0x005e,
   '\\textasciitilde': 0x007e,
   '\\textasteriskcentered': 0x002a,
+  '\\textquotedbl': 0x0022,
   '\\textbackslash': 0x005c, // '\'
   '\\textbullet': 0x2022,
   '\\textdollar': 0x0024,

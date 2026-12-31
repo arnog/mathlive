@@ -1,0 +1,48 @@
+import { test, expect } from '@playwright/test';
+import type { MathfieldElement } from '../../src/public/mathfield-element';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/dist/playwright-test-page/');
+  await page.evaluate(() =>
+    window.customElements.whenDefined('math-field').then(() => true)
+  );
+  const field = page.locator('#mf-1');
+  await field.evaluate((f: MathfieldElement) => f.focus());
+  await expect(field.getByRole('textbox')).toBeFocused();
+});
+
+test('a printed quote toggles modes from the first keystroke', async ({
+  page,
+}) => {
+  const field = page.locator('#mf-1');
+  await page.keyboard.press('Shift+Quote');
+  await expect(field).toHaveJSProperty('mode', 'text');
+  await page.keyboard.type('abc');
+  await page.keyboard.press('Shift+Quote');
+  await expect(field).toHaveJSProperty('mode', 'math');
+  await page.keyboard.press('3');
+  await expect(field).toHaveJSProperty('value', '\\text{abc}3');
+});
+
+test('double quotes respect custom bindings and keep inserted text literal', async ({
+  page,
+}) => {
+  const field = page.locator('#mf-1');
+  await field.evaluate((f: MathfieldElement) => {
+    f.keybindings = [{ key: 'shift+[Quote]', command: 'moveToMathfieldStart' }];
+    f.value = '123';
+    f.position = f.lastOffset;
+  });
+  await page.keyboard.press('Shift+Quote');
+  expect(
+    await field.evaluate((f: MathfieldElement) => [f.value, f.position, f.mode])
+  ).toEqual(['123', 0, 'math']);
+  await field.evaluate((f: MathfieldElement) =>
+    f.executeCommand(['switchMode', 'text'])
+  );
+  await page.keyboard.insertText('"abc"');
+  expect(await field.evaluate((f: MathfieldElement) => f.mode)).toBe('text');
+  expect(await field.evaluate((f: MathfieldElement) => f.value)).toContain(
+    'textquotedbl'
+  );
+});
