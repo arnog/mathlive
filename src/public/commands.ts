@@ -174,6 +174,19 @@ export interface Commands {
   ) => boolean;
 
   /**
+   * Split a top-level line immediately before a binary operator or relation.
+   * Requires a collapsed selection and a nonempty left side.
+   * @category Array
+   */
+  splitRow: (mathfield: Mathfield) => boolean;
+  /**
+   * Rejoin a line beginning with a binary operator or relation to its
+   * predecessor. Place the caret at line start or select just the break.
+   * @category Array
+   */
+  joinRows: (mathfield: Mathfield) => boolean;
+
+  /**
    * @category Array
    */
   addRowAfter: (model: Model) => boolean;

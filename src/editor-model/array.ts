@@ -1,3 +1,4 @@
+import type { _Mathfield } from '../editor-mathfield/mathfield-private';
 import { Atom, isCellBranch } from '../core/atom';
 
 import { register as registerCommand } from '../editor/commands';
@@ -497,3 +498,155 @@ function placeholderCell() {
 function emptyCell() {
   return [new Atom({ type: 'first', mode: 'math' })];
 }
+
+// \iff and \bmod wrap a single operator in spacing.
+function unwrapOperator(atom: Atom): Atom {
+  if (atom.type !== 'macro' && atom.command !== '\\mathbin') return atom;
+  const body = atom.body?.filter(
+    (x) => x.type !== 'first' && x.type !== 'spacing'
+  );
+  if (body?.length !== 1) return atom;
+  // Keep the explicit binary class of wrappers such as \mathbin{a}.
+  return atom.type === 'macro' || body[0].type === 'mbin' ? body[0] : atom;
+}
+
+function canBreakBetween(
+  left: readonly Atom[],
+  right: readonly Atom[]
+): boolean {
+  let i = left.length - 1;
+  while (left[i]?.type === 'spacing') i--;
+  if (i < 0 || !right.length) return false;
+  const op = unwrapOperator(right[0]);
+  if (op.type === 'mrel') return true;
+  if (op.type !== 'mbin') return false;
+
+  // Mirror the binary spacing rules in inter-box-spacing.ts (TeX rules 5–6).
+  const prev = unwrapOperator(left[i]);
+  if (/^(mbin|mop|mrel|mopen|mpunct)$/.test(prev.type ?? '')) return false;
+  const next = right.find((x, index) => index > 0 && x.type !== 'spacing');
+  if (!next || /^(mrel|mclose|mpunct)$/.test(unwrapOperator(next).type ?? ''))
+    return false;
+
+  // A signed equation can stand on its own, even after a bare expression.
+  return !(
+    ['+', '-', '\\pm', '\\mp'].includes(op.command) &&
+    right.some((x) => unwrapOperator(x).type === 'mrel')
+  );
+}
+
+function prepareRowEdit(
+  model: _Model,
+  split: boolean
+): (() => void) | undefined {
+  const { root, position, anchor } = model;
+  const cursor = model.at(Math.max(position, anchor));
+  if (cursor.parent !== root) return undefined;
+
+  const lines = root instanceof ArrayAtom ? root : undefined;
+  if (
+    lines
+      ? lines.environmentName !== 'lines' ||
+        lines.colCount !== 1 ||
+        lines.rowGaps.some((gap) => gap?.dimension)
+      : root.type !== 'root'
+  )
+    return undefined;
+
+  const row = isCellBranch(cursor.parentBranch) ? cursor.parentBranch[0] : 0;
+  const cell = cursor.siblings;
+  if (split) {
+    if (position !== anchor || cursor.isFirstSibling) return undefined;
+    const index = cell.indexOf(cursor) + 1;
+    const left = cell.slice(1, index);
+    const right = cell.slice(index);
+    if (!canBreakBetween(left, right)) return undefined;
+    return () => {
+      if (lines) {
+        lines.setCell(row, 0, left);
+        lines.addRowAfter(row);
+        lines.setCell(row + 1, 0, right);
+      } else model.root = makeEnvironment('lines', [[left], [right]]);
+      model.position = model.offsetOf(right[0].firstSibling);
+    };
+  }
+
+  if (
+    !lines ||
+    row === 0 ||
+    !cursor.isFirstSibling ||
+    Math.abs(position - anchor) > 1
+  )
+    return undefined;
+  const previous = lines.getCell(row - 1, 0)!;
+  if (!canBreakBetween(previous.slice(1), cell.slice(1))) return undefined;
+  return () => {
+    const body = [...previous.slice(1), ...cell.slice(1)];
+    if (lines.rowCount === 2)
+      model.root = new Atom({ type: 'root', mode: 'math', body });
+    else {
+      lines.removeRow(row);
+      lines.setCell(row - 1, 0, body);
+    }
+    model.position = model.offsetOf(previous[previous.length - 1]);
+  };
+}
+
+function editRow(mf: _Mathfield, split: boolean): boolean {
+  const { model } = mf;
+  const { root, selection } = model;
+  const revision = root.changeCounter;
+  if (
+    mf.readOnly ||
+    model.mode !== 'math' ||
+    model.silenceNotifications ||
+    selection.ranges.length !== 1
+  )
+    return false;
+  const edit = prepareRowEdit(model, split);
+  if (!edit) return false;
+
+  const inputType = split ? 'insertLineBreak' : 'deleteContentBackward';
+  if (
+    !model.contentWillChange({ inputType }) ||
+    model.mathfield !== mf ||
+    model.root !== root ||
+    root.changeCounter !== revision ||
+    model.selection !== selection ||
+    model.mode !== 'math' ||
+    mf.readOnly ||
+    !mf.isSelectionEditable
+  )
+    return false;
+
+  const before = model.getState();
+  model.silenceNotifications = true;
+  try {
+    edit();
+    if (!mf.snapshot(undefined, before)) {
+      model.setState(before);
+      return false;
+    }
+  } catch (error) {
+    model.setState(before);
+    throw error;
+  } finally {
+    model.silenceNotifications = false;
+  }
+  model.contentDidChange({ inputType });
+  model.selectionDidChange();
+  return true;
+}
+
+registerCommand(
+  {
+    splitRow: (mf: _Mathfield) => editRow(mf, true),
+    joinRows: (mf: _Mathfield) => editRow(mf, false),
+  },
+  {
+    target: 'mathfield',
+    canUndo: true,
+    changeContent: true,
+    changeSelection: true,
+  }
+);

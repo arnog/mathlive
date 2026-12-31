@@ -133,6 +133,8 @@ export function perform(
     }
     if (/^(undo|redo)/.test(selector)) mathfield.flushInlineShortcutBuffer();
     dirty = COMMANDS[selector]!.fn(mathfield, ...args);
+    if (!dirty && (selector === 'splitRow' || selector === 'joinRows'))
+      return false;
     handled = true;
   } else throw new Error(`Unknown command "${selector}"`);
 
