@@ -378,7 +378,8 @@ export function onKeystroke(
       insertSmartFence(
         model,
         keyboardEventToChar(evt),
-        computeInsertStyle(mathfield)
+        computeInsertStyle(mathfield),
+        { placeholderReplaced }
       )
     ) {
       mathfield.dirty = true;
@@ -976,7 +977,12 @@ export function getSelectionStyle(model: _Model): Readonly<Style> {
  * Insert a smart fence '(', '{', '[', etc...
  * If not handled (because `key` was not a fence), return false.
  */
-function insertSmartFence(model: _Model, key: string, style?: Style): boolean {
+function insertSmartFence(
+  model: _Model,
+  key: string,
+  style?: Style,
+  options?: { placeholderReplaced?: boolean }
+): boolean {
   if (!key) return false;
   if (model.mode !== 'math') return false;
 
@@ -1224,10 +1230,15 @@ function insertSmartFence(model: _Model, key: string, style?: Style): boolean {
         format: 'latex',
         style,
       });
-      // If there is content after the anchor, move it into the `leftright` atom
+      // If there is content after the anchor, move it into the `leftright` atom,
+      // unless the fence was typed over a placeholder: it takes the place of the
+      // placeholder, and what follows (for example a superscript) applies to the
+      // fence, not to its content.
       if (atom.lastSibling.type !== 'first') {
         const lastSiblingOffset = model.offsetOf(atom.lastSibling);
-        const content = model.extractAtoms([model.position, lastSiblingOffset]);
+        const content = options?.placeholderReplaced
+          ? []
+          : model.extractAtoms([model.position, lastSiblingOffset]);
         model.at(model.position).body = content;
         model.position -= 1;
       }

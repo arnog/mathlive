@@ -444,3 +444,77 @@ test('closing a fence in a denominator is one undo step', async ({ page }) => {
   expect(after).toBe(String.raw`\left\lbrack1,\frac23\right\rbrack`);
   expect(await press(page, ['Control+z'])).toBe(before);
 });
+
+// An open fence typed over a placeholder takes the place of the placeholder.
+// What follows it, for example its superscript, stays outside of the fence.
+for (const { name, template, keys, expected } of [
+  {
+    name: 'the base of a superscript',
+    template: '#@^{#?}',
+    keys: ['(', 'x', '+', '1', 'Tab', '2'],
+    expected: String.raw`\left(x+1\right)^2`,
+  },
+  {
+    name: 'the base of a superscript, with a closing fence',
+    template: '#@^{#?}',
+    keys: ['(', 'x', '+', '1', ')', 'Tab', '2'],
+    expected: String.raw`\left(x+1\right)^2`,
+  },
+  {
+    name: 'the base of a superscript, with square brackets',
+    template: '#@^{#?}',
+    keys: ['[', 'x', '+', '1', 'Tab', '2'],
+    expected: String.raw`\left\lbrack x+1\right\rbrack^2`,
+  },
+  {
+    name: 'the base of a superscript, with nested fences',
+    template: '#@^{#?}',
+    keys: ['(', '(', 'x', 'Tab', '2'],
+    expected: String.raw`\left(\left(x\right)\right)^2`,
+  },
+  {
+    name: 'the base of a subscript',
+    template: '#@_{#?}',
+    keys: ['(', 'x', '+', '1', 'Tab', '2'],
+    expected: String.raw`\left(x+1\right)_2`,
+  },
+  {
+    name: 'the first term of a sum',
+    template: '#?+y',
+    keys: ['(', 'x'],
+    expected: String.raw`\left(x\right)+y`,
+  },
+]) {
+  test(`open fence typed over a placeholder: ${name}`, async ({ page }) => {
+    await page.goto('/dist/playwright-test-page/');
+
+    const field = page.locator('#mf-1');
+    await field.focus();
+    await field.evaluate((mfe: MathfieldElement, template) => {
+      mfe.insert(template, { selectionMode: 'placeholder' });
+    }, template);
+    for (const key of keys) await field.press(key);
+
+    expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+      expected
+    );
+  });
+}
+
+test('open fence typed before existing content still encloses it', async ({
+  page,
+}) => {
+  await page.goto('/dist/playwright-test-page/');
+
+  const field = page.locator('#mf-1');
+  await field.focus();
+  await field.evaluate((mfe: MathfieldElement) => {
+    mfe.value = 'x+1';
+    mfe.position = 0;
+  });
+  await field.press('(');
+
+  expect(await field.evaluate((mfe: MathfieldElement) => mfe.value)).toBe(
+    String.raw`\left(x+1\right)`
+  );
+});
