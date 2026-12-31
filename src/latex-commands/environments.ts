@@ -8,6 +8,7 @@ import {
   defineRootEnvironment,
   defineTabularEnvironment,
 } from './definitions-utils';
+import { alignedatColumnCount } from './environment-types';
 import type { Argument } from './types';
 import { Parser } from 'core/parser';
 
@@ -190,6 +191,11 @@ defineRootEnvironment(['align', 'align*', 'eqnarray'], makeEnvironment, {
 });
 
 defineTabularEnvironment(['aligned'], '', makeEnvironment);
+defineTabularEnvironment(
+  'alignedat',
+  '{pairs:balanced-string}',
+  makeEnvironment
+);
 
 // DefineEnvironment('alignat', '', function(name, args) {
 //     return {
@@ -370,8 +376,12 @@ export function makeEnvironment(
         minRows: 1,
       });
 
-    case 'aligned': {
-      let colCount = 0;
+    case 'aligned':
+    case 'alignedat': {
+      // alignedat fixes the width even if every row omits trailing cells.
+      const minColumns =
+        name === 'alignedat' ? alignedatColumnCount(args[0]) : 2;
+      let colCount = minColumns;
       for (const row of content) colCount = Math.max(colCount, row.length);
 
       const columns: ColumnFormat[] = [
@@ -392,9 +402,8 @@ export function makeEnvironment(
         arraycolsep: 0,
         columns,
         // colSeparationType: 'align',
-        minColumns: 2,
+        minColumns,
         minRows: 1,
-        isRoot: name !== 'aligned',
       });
     }
 

@@ -719,6 +719,9 @@ export class ArrayAtom extends Atom {
     else if (this.environmentName !== 'lines')
       result.push(`\\begin{${this.environmentName}}`);
 
+    if (this.environmentName === 'alignedat')
+      result.push(`{${this.colCount / 2}}`);
+
     if (
       this.environmentName === 'array' ||
       this.environmentName === 'subarray'
@@ -739,18 +742,30 @@ export class ArrayAtom extends Atom {
     }
 
     for (let row = 0; row < this._rows.length; row++) {
-      for (let col = 0; col < this._rows[row].length; col++) {
-        if (col > 0) result.push(' & ');
-        result.push(Atom.serialize(this._rows[row][col], options));
+      const first = Atom.serialize(this._rows[row][0], options);
+      if (row > 0) {
+        const gap = this.rowGaps[row - 1];
+        const alignedat = this.environmentName === 'alignedat';
+        // Macro expansion can expose a bracket that TeX would read as a gap.
+        if (
+          gap?.dimension ||
+          (alignedat && (gap?.unit || first.trimStart().startsWith('[')))
+        ) {
+          const dimension = gap?.dimension ?? 0;
+          // TeX dimensions cannot use JavaScript's exponential notation.
+          let value = String(dimension);
+          if (alignedat && value.includes('e')) {
+            value = dimension.toLocaleString('en-US', {
+              useGrouping: false,
+              maximumSignificantDigits: 17,
+            });
+          }
+          result.push(`\\\\[${value} ${gap?.unit ?? 'pt'}] `);
+        } else result.push('\\\\ ');
       }
-
-      // Adds a separator between rows (but not after the last row)
-      if (row < this._rows.length - 1) {
-        const gap = this.rowGaps[row];
-        if (gap?.dimension)
-          result.push(`\\\\[${gap.dimension} ${gap.unit ?? 'pt'}] `);
-        else result.push('\\\\ ');
-      }
+      result.push(first);
+      for (let col = 1; col < this._rows[row].length; col++)
+        result.push(' & ', Atom.serialize(this._rows[row][col], options));
     }
 
     // Only close \displaylines{} if there are multiple rows

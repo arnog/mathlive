@@ -130,6 +130,12 @@ import {
   TabularEnvironment,
 } from '../public/core-types';
 
+/** Keep the declared width bounded before allocating cells for every row. */
+export function alignedatColumnCount(argument: unknown): number {
+  const count = typeof argument === 'string' ? argument.trim() : '';
+  return /^[1-4]$/.test(count) ? 2 * Number(count) : 0;
+}
+
 const matrices = [
   'matrix',
   'matrix*',
