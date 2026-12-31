@@ -528,12 +528,8 @@ export class ArrayAtom extends Atom {
       body.push(outrow);
     }
 
-    // For inline array environments, align the first row's baseline rather than
-    // centering around the math axis to avoid blank space above (see issue #2512)
-    const offset =
-      this.environmentName === 'array' && !this.isMultiline
-        ? body[0].height // Align to first row's baseline
-        : totalHeight / 2 + AXIS_HEIGHT; // Center around math axis
+    // Center around the math axis
+    const offset = totalHeight / 2 + AXIS_HEIGHT;
     const contentCols: Box[] = [];
     for (let colIndex = 0; colIndex < nc; colIndex++) {
       const stack: VBoxElementAndShift[] = [];
@@ -616,7 +612,11 @@ export class ArrayAtom extends Atom {
         //
 
         const separator = new Box(null, { classes: 'ML__vertical-separator' });
-        separator.height = totalHeight;
+        // The rule extends below the baseline (see `vertical-align` below).
+        // Without a depth, there would be a blank space above the array, and
+        // the delimiters around it would be too tall (see issue #2512)
+        separator.height = offset;
+        separator.depth = totalHeight - offset;
         separator.setStyle('height', totalHeight, 'em');
         separator.setStyle(
           'border-right',
@@ -648,13 +648,6 @@ export class ArrayAtom extends Atom {
     const inner = new Box(cols, {
       classes: ['ML__mtable', ...this.classes].join(' '),
     });
-
-    // For inline array environments, adjust the box height/depth to align
-    // properly with surrounding text (see issue #2512)
-    if (this.environmentName === 'array' && !this.isMultiline) {
-      inner.height = body[0].height;
-      inner.depth = totalHeight - body[0].height;
-    }
 
     if (
       (!this.leftDelim || this.leftDelim === '.') &&
