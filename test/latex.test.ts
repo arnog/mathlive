@@ -393,6 +393,11 @@ test('a quote and a separately inserted space survive text style boundaries', ()
   const word = parseLatex(' word', { parseMode: 'text' });
   quote[0].applyStyle({ fontSize: 8 });
   const latex = Atom.serialize([...quote, ...word], { defaultMode: 'text' });
-  const imported = parseLatex(latex, { parseMode: 'text' });
+  const imported = parseLatex(latex, { parseMode: 'text' })
+    .flatMap((atom) => (atom.type === 'group' ? (atom.body ?? []) : [atom]))
+    .filter((atom) => atom.type !== 'first');
   expect(imported.map((x) => x.value).join('')).toBe('" word');
+  expect(imported.map((x) => x.style.fontSize)).toEqual(
+    [...quote, ...word].map((x) => x.style.fontSize)
+  );
 });

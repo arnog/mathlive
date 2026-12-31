@@ -70,7 +70,7 @@ function emitSizeTextRun(run: Atom[], options: ToLatexOptions): string[] {
         '\\Huge',
       ][x[0].style.fontSize ?? ''] ?? '';
 
-    return command ? `${command} ${joinLatex(s)}` : joinLatex(s);
+    return command ? `{${command} ${joinLatex(s)}}` : joinLatex(s);
   });
 }
 
