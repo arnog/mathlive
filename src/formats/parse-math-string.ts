@@ -81,6 +81,7 @@ function parseMathExpression(
     const { match, rest } = parseMathArgument(s.slice(1), {
       inlineShortcuts,
       noWrap: true,
+      subscript: s[0] === '_',
     });
     return `${s[0]}{${match}}${parseMathExpression(rest, options)}`;
   }
@@ -202,6 +203,7 @@ function parseScripts(
     const arg = parseMathArgument(rest.slice(m[0].length), {
       ...options,
       noWrap: true,
+      subscript: m[1] === '_',
     });
     match += `${m[1]}{${arg.match}}`;
     rest = arg.rest;
@@ -235,6 +237,7 @@ function parseMathArgument(
   s: string,
   options: {
     noWrap?: boolean;
+    subscript?: boolean;
     inlineShortcuts?: InlineShortcutDefinitions;
   }
 ): { match: string; rest: string } {
@@ -286,8 +289,9 @@ function parseMathArgument(
       };
     }
 
+    // In a subscript the letter is a label: `v_g(t)` is `v_g` applied to `t`
     m = s.match(/^[fgh](?=\()/);
-    if (m) {
+    if (m && !options.subscript) {
       const arg = parseMathArgument(s.slice(1), { ...options, noWrap: false });
       return { match: m[0] + arg.match, rest: arg.rest };
     }

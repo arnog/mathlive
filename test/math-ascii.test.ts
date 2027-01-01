@@ -132,6 +132,7 @@ describe('ASCII MATH arguments', () => {
     ['1/sin^2 x', '\\frac{1}{\\sin^{2} x}'],
     ['1/log_2 n', '\\frac{1}{\\log_{2} n}'],
     ['1/f(x)', '\\frac{1}{f\\left(x\\right)}'],
+    ['v_g(t)', 'v_{g}\\left(t\\right)'],
   ])('%s', (ascii, latex) => {
     expect(convertAsciiMathToLatex(ascii)).toBe(latex);
   });
