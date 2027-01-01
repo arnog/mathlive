@@ -104,3 +104,36 @@ describe('ASCII MATH with unrecognized input', function () {
     expect(convertAsciiMathToLatex(ascii)).toBe('\\{x\\}');
   });
 });
+
+describe('ASCII MATH arguments', () => {
+  test.each([
+    // A script belongs to the denominator it follows
+    ['3/x^2', '\\frac{3}{x^{2}}'],
+    ['1/x_1^2+1', '\\frac{1}{x_{1}^{2}}+1'],
+    ['6/(x+1)^2', '\\frac{6}{\\left(x+1\\right)^{2}}'],
+    ['(a)/(b)+c^2', '\\frac{a}{b}+c^{2}'],
+    // Symbol names
+    ['x^oo+1', 'x^{\\infty}+1'],
+    ['x_alpha+1', 'x_{\\alpha}+1'],
+    ['1/alpha+1', '\\frac{1}{\\alpha}+1'],
+    ['2/pi r', '\\frac{2}{\\pi}r'],
+    ['sqrt pi+1', '\\sqrt{\\pi}+1'],
+    ['x_max+1', 'x_{\\max}+1'],
+    ['int_0^pi sin x', '\\int _{0}^{\\pi}\\sin x'],
+    ['x^ab', 'x^{a}b'],
+    // Roots and absolute values
+    ['1/sqrt(2)', '\\frac{1}{\\sqrt{2}}'],
+    ['1/sqrt2+1', '\\frac{1}{\\sqrt{2}}+1'],
+    ['1/\u221A2', '\\frac{1}{\\sqrt{2}}'],
+    ['2^abs(x)', '2^{\\left|x\\right|}'],
+    // Functions
+    ['1/sin x', '\\frac{1}{\\sin x}'],
+    ['1/sin(x)+1', '\\frac{1}{\\sin \\left(x\\right)}+1'],
+    ['1/sin^2 x', '\\frac{1}{\\sin^{2} x}'],
+    ['1/log_2 n', '\\frac{1}{\\log_{2} n}'],
+    ['1/f(x)', '\\frac{1}{f\\left(x\\right)}'],
+    ['v_g(t)', 'v_{g}\\left(t\\right)'],
+  ])('%s', (ascii, latex) => {
+    expect(convertAsciiMathToLatex(ascii)).toBe(latex);
+  });
+});

@@ -81,50 +81,15 @@ function parseMathExpression(
     const { match, rest } = parseMathArgument(s.slice(1), {
       inlineShortcuts,
       noWrap: true,
+      subscript: s[0] === '_',
     });
     return `${s[0]}{${match}}${parseMathExpression(rest, options)}`;
   }
 
-  let m = s.match(/^(sqrt|\u221A)(.*)/);
-  if (m) {
-    // Square root
-    const { match, rest } = parseMathArgument(m[2], {
-      inlineShortcuts,
-      noWrap: true,
-    });
-    return `\\sqrt{${match ?? '\\placeholder{}'}}${parseMathExpression(
-      rest,
-      options
-    )}`;
-  }
+  const root = parseRootOrAbs(s, { inlineShortcuts });
+  if (root) return root.match + parseMathExpression(root.rest, options);
 
-  m = s.match(/^(\\cbrt|\u221B)(.*)/);
-  if (m) {
-    // Cube root
-    const { match, rest } = parseMathArgument(m[2], {
-      inlineShortcuts,
-      noWrap: true,
-    });
-    return `\\sqrt[3]{${match ?? '\\placeholder{}'}}${parseMathExpression(
-      rest,
-      options
-    )}`;
-  }
-
-  m = s.match(/^abs(.*)/);
-  if (m) {
-    // Absolute value
-    const { match, rest } = parseMathArgument(m[1], {
-      inlineShortcuts,
-      noWrap: true,
-    });
-    return `\\left|${match ?? '\\placeholder{}'}\\right|${parseMathExpression(
-      rest,
-      options
-    )}`;
-  }
-
-  m = s.match(/^["”“](.*?)["”“](.*)/);
+  let m = s.match(/^["”“](.*?)["”“](.*)/);
   if (m) {
     // Quoted text
     return `\\text{${m[1]}}${parseMathExpression(m[2], options)}`;
@@ -173,8 +138,15 @@ function parseMathExpression(
       noWrap: true,
     });
     if (m2.match) {
-      return `\\frac{${match}}{${m2.match}}${parseMathExpression(
-        m2.rest,
+      // A script binds tighter than the slash: `1/x^2` is `1/(x^2)`
+      const scripts = parseScripts(m2.rest, { inlineShortcuts });
+      // Parentheses are only decoration when there is no script after them
+      const denominator =
+        scripts.match && /^\/\s*\(/.test(rest)
+          ? `\\left(${m2.match}\\right)${scripts.match}`
+          : m2.match + scripts.match;
+      return `\\frac{${match}}{${denominator}}${parseMathExpression(
+        scripts.rest,
         options
       )}`;
     }
@@ -200,6 +172,49 @@ function parseMathExpression(
 
   return s;
 }
+
+/**
+ * Parse a square root, a cube root or an absolute value and its argument.
+ * Return `null` if the string starts with something else.
+ */
+function parseRootOrAbs(
+  s: string,
+  options: { inlineShortcuts?: InlineShortcutDefinitions }
+): { match: string; rest: string } | null {
+  const m = s.match(/^(sqrt|\u221A|\\cbrt|\u221B|abs)(.*)/);
+  if (!m) return null;
+
+  const { match, rest } = parseMathArgument(m[2], { ...options, noWrap: true });
+  if (m[1] === 'abs') return { match: `\\left|${match}\\right|`, rest };
+  if (m[1] === 'sqrt' || m[1] === '\u221A')
+    return { match: `\\sqrt{${match}}`, rest };
+  return { match: `\\sqrt[3]{${match}}`, rest };
+}
+
+/** Parse the superscripts and subscripts at the start of the string, if any. */
+function parseScripts(
+  s: string,
+  options: { inlineShortcuts?: InlineShortcutDefinitions }
+): { match: string; rest: string } {
+  let match = '';
+  let rest = s;
+  let m: RegExpMatchArray | null;
+  while ((m = rest.match(/^\s*([_^])/))) {
+    const arg = parseMathArgument(rest.slice(m[0].length), {
+      ...options,
+      noWrap: true,
+      subscript: m[1] === '_',
+    });
+    match += `${m[1]}{${arg.match}}`;
+    rest = arg.rest;
+  }
+  return { match, rest };
+}
+
+// Functions that take the term that follows as their argument
+const FUNCTIONS =
+  /^(arc)?(sin|cos|tan|sec|csc|cot)h?$|^ar(sin|cos|tan)h$|^(log|ln|lg|lb|exp|det)$/;
+
 const FENCES = {
   '[': '\\lbrack',
   ']': '\\rbrack',
@@ -212,6 +227,7 @@ const FENCES = {
  * - a number (- sign, digits, decimal point, digits)
  * - a single [a-zA-Z] letter (an identifier)
  * - a multi-letter shortcut (e.g., pi)
+ * - a root, an absolute value or a function, with its own argument
  * - a LaTeX command (\pi) (for UnicodeMath)
  * @return
  * - match: the parsed (and converted) portion of the string that is an argument
@@ -221,6 +237,7 @@ function parseMathArgument(
   s: string,
   options: {
     noWrap?: boolean;
+    subscript?: boolean;
     inlineShortcuts?: InlineShortcutDefinitions;
   }
 ): { match: string; rest: string } {
@@ -253,15 +270,38 @@ function parseMathArgument(
       rest = '';
     }
   } else {
-    let m = s.match(/^([a-zA-Z]+)/);
+    const root = parseRootOrAbs(s, options);
+    if (root) return root;
+
+    let m = s.match(/^\\?([a-zA-Z]+)/);
+    if (m && FUNCTIONS.test(m[1])) {
+      const command = m[0].startsWith('\\')
+        ? m[0] + ' '
+        : paddedShortcut(m[0], options.inlineShortcuts);
+      const scripts = parseScripts(s.slice(m[0].length), options);
+      const arg = parseMathArgument(scripts.rest, {
+        ...options,
+        noWrap: false,
+      });
+      return {
+        match: (command.trimEnd() + scripts.match + ' ' + arg.match).trim(),
+        rest: arg.rest,
+      };
+    }
+
+    // In a subscript the letter is a label: `v_g(t)` is `v_g` applied to `t`
+    m = s.match(/^[fgh](?=\()/);
+    if (m && !options.subscript) {
+      const arg = parseMathArgument(s.slice(1), { ...options, noWrap: false });
+      return { match: m[0] + arg.match, rest: arg.rest };
+    }
+
+    m = s.match(/^([a-zA-Z]+)/);
     if (m) {
-      // It's a string of letter, maybe a shortcut
-      let shortcut = getInlineShortcut(null, s, options.inlineShortcuts);
-      if (shortcut) {
-        shortcut = shortcut.replace('_{#?}', '');
-        shortcut = shortcut.replace('^{#?}', '');
-        return { match: shortcut, rest: s.slice(shortcut.length) };
-      }
+      // It's a string of letters, maybe a shortcut
+      const shortcut = paddedShortcut(m[1], options.inlineShortcuts);
+      if (shortcut !== m[1])
+        return { match: shortcut.trimEnd(), rest: s.slice(m[1].length) };
     }
 
     m = s.match(/^([a-zA-Z])/);
