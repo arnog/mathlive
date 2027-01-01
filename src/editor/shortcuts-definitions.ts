@@ -63,6 +63,8 @@ export const INLINE_SHORTCUTS: InlineShortcutDefinitions = {
   'int': '\\int_{#?}^{#?}',
   'prod': '\\prod_{#?}^{#?}',
   'sqrt': '\\sqrt{#?}',
+  '√': '\\sqrt{#?}',
+  '∛': '\\sqrt[3]{#?}',
   // '∫':                    '\\int',             // There's a alt-B command for this
   '∆': '\\differentialD', // @TODO: is \\diffD most common?
   '∂': '\\differentialD',

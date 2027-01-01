@@ -932,12 +932,15 @@ function insertMathModeChar(mathfield: _Mathfield, c: string): void {
 
   // General purpose character insertion
   // If a placeholder was selected, use 'after' selection mode to avoid
-  // re-selecting the inserted content (issue #2572)
+  // re-selecting the inserted content (issue #2572), except for a radical,
+  // where the next character typed is the radicand
+  const isRadical = c === '√' || c === '∛';
   if (
     !ModeEditor.insert(model, input, {
       style,
       insertionMode: 'replaceSelection',
-      selectionMode: wasPlaceholderSelected ? 'after' : 'placeholder',
+      selectionMode:
+        wasPlaceholderSelected && !isRadical ? 'after' : 'placeholder',
     })
   )
     return;

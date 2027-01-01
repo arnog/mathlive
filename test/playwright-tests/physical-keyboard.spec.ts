@@ -1383,3 +1383,42 @@ test('typing ~ in math mode shows a tilde (#3150)', async ({ page }) => {
   expect(latex).toBe('x\\~y');
   expect(shown).toBe('x~y');
 });
+
+test('Unicode radicals and big operators (issue #3100)', async ({ page }) => {
+  await page.goto('/dist/playwright-test-page/');
+  const mf = page.locator('#mf-1');
+
+  const mathMl = () =>
+    mf.evaluate((mfe: MathfieldElement) => mfe.getValue('math-ml'));
+
+  // The characters after a radical are its radicand
+  for (const [keys, latex] of [
+    ['√12', String.raw`\sqrt{12}`],
+    ['∛8', String.raw`\sqrt[3]{8}`],
+    ['x/√2', String.raw`\frac{x}{\sqrt2}`],
+  ]) {
+    await mf.evaluate((mfe: MathfieldElement) => (mfe.value = ''));
+    await mf.pressSequentially(keys);
+    expect(
+      await mf.evaluate((mfe: MathfieldElement) => mfe.value)
+    ).toBe(latex);
+  }
+
+  // Paste as plain text
+  await mf.evaluate((mfe: MathfieldElement) => {
+    mfe.value = '';
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '√12+∑_{k=1}^{n}k');
+    mfe
+      .shadowRoot!.querySelector('[part=keyboard-sink]')!
+      .dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData,
+          bubbles: true,
+          composed: true,
+        })
+      );
+  });
+  expect(await mathMl()).toContain('<msqrt><mn>12</mn></msqrt>');
+  expect(await mathMl()).toContain('<mo>∑</mo>');
+});

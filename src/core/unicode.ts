@@ -33,6 +33,12 @@ export const UNICODE_TO_LATEX: Record<number, string> = {
   0x2021: '\\ddagger', // Also \ddag
   0x2026: '\\ldots', // Also \mathellipsis
 
+  0x220f: '\\prod', // ∏
+  0x2211: '\\sum', // ∑
+  0x221a: '\\sqrt', // √ Also \surd
+  0x221b: '\\sqrt[3]', // ∛
+  0x222b: '\\int', // ∫
+
   0x2074: '^{4}',
   0x2075: '^{5}',
   0x2076: '^{6}',
