@@ -316,8 +316,54 @@ export class Parser {
     if (this.parseMode !== 'math') return;
 
     // Check if we have a Unicode character such as `²` or `ℂ`
-    const latex = codePointToLatex(this.peek()!);
-    if (latex) this.tokens.splice(this.index, 1, ...tokenize(latex));
+    const char = this.peek()!;
+    const latex = codePointToLatex(char);
+    if (!latex) return;
+
+    if (char === '√' || char === '∛') this.groupRadicand(this.index + 1);
+
+    this.tokens.splice(this.index, 1, ...tokenize(latex));
+  }
+
+  // The radicand of a Unicode radical is a whole number (`√12`) or a
+  // parenthesized expression (`√(x+1)`), as in UnicodeMath, but `\sqrt` only
+  // applies to the next token. Put the radicand in a group: `\sqrt{12}`.
+  private groupRadicand(start: number): void {
+    const { tokens } = this;
+    while (tokens[start] === '<space>') start += 1;
+
+    if (tokens[start] === '(') {
+      let parens = 0;
+      let braces = 0;
+      for (let i = start; i < tokens.length; i++) {
+        if (tokens[i] === '<{>') braces += 1;
+        else if (tokens[i] === '<}>') braces -= 1;
+        else if (tokens[i] === '(') parens += 1;
+        else if (tokens[i] === ')') parens -= 1;
+
+        // The closing parenthesis is missing, or in another group
+        if (braces < 0) return;
+        if (parens === 0) {
+          if (braces > 0) return;
+          tokens[start] = '<{>';
+          tokens[i] = '<}>';
+          return;
+        }
+      }
+      return;
+    }
+
+    const isDigit = (i: number) => /^\d$/.test(tokens[i] ?? '');
+    let end = start;
+    while (isDigit(end)) end += 1;
+    if (end > start && tokens[end] === '.' && isDigit(end + 1)) {
+      end += 1;
+      while (isDigit(end)) end += 1;
+    }
+    if (end > start + 1) {
+      tokens.splice(end, 0, '<}>');
+      tokens.splice(start, 0, '<{>');
+    }
   }
 
   /**
